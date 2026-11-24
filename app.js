@@ -2,7 +2,7 @@
 // Le moteur de calcul vient de finance-core.js (copie conforme de Gestion Finances v20).
 "use strict";
 
-const APP_VERSION = "0.36.0"; // garder aligné avec VERSION dans sw.js
+const APP_VERSION = "0.37.0"; // garder aligné avec VERSION dans sw.js
 const SETTINGS_KEY = "ordovie_settings_v1";
 const DATA_KEY = "ordovie_finances_v1";
 
@@ -478,6 +478,8 @@ function topUpGuards() { let d = guardDepth(); while (d < GUARDS) { d++; history
 history.replaceState({ ordovie: "base", n: 0 }, "");
 history.pushState({ ordovie: "garde", n: 1 }, "");
 document.addEventListener("click", topUpGuards, true);
+document.addEventListener("touchend", topUpGuards, true);
+document.addEventListener("keydown", topUpGuards, true);
 function goBack() {
   if (backHandler) { const h = backHandler; backHandler = null; h(); return; }
   if (current === "cloture" && wz && wz.i > 0) { wzGo(-1); return; } // clôture : étape précédente

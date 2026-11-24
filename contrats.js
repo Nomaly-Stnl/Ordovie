@@ -126,7 +126,7 @@ function renderContratEdit() {
         <div>${L("Renouvellement", "tacite")}<select class="sm-input" data-c="tacite"><option value="1" ${c.tacite !== false ? "selected" : ""}>tacite, chaque année</option><option value="0" ${c.tacite === false ? "selected" : ""}>non (prend fin)</option></select></div>
       </div>
       <p class="muted small" id="c-dl">${dlText(c)}</p>
-      ${dl && daysUntil(dl) >= 0 && c.tacite !== false && typeof gcalLink === "function" ? `<a class="btn full" href="${gcalLink((c.fournisseur || c.type) + " : décider (renouvellement le " + fmtDate(iso(nextEcheance(c))) + ")", iso(dl), "Dernier jour pour que la lettre de résiliation soit reçue, si tu veux changer. Envoi en recommandé ~10 jours avant.", "annuelle")}" target="_blank" rel="noopener">${ic("calendar")}Ajouter la date limite à mon agenda</a>` : ""}
+      ${dl && daysUntil(dl) >= 0 && c.tacite !== false && typeof gcalLink === "function" ? `<a class="btn full ${c.agendaFor === iso(dl) ? "added" : ""}" data-cagenda="${iso(dl)}" href="${gcalLink((c.fournisseur || c.type) + " : décider (renouvellement le " + fmtDate(iso(nextEcheance(c))) + ")", iso(dl), "Dernier jour pour que la lettre de résiliation soit reçue, si tu veux changer. Envoi en recommandé ~10 jours avant.", "annuelle")}" target="_blank" rel="noopener">${c.agendaFor === iso(dl) ? ic("check") + "Date limite dans ton agenda" : ic("calendar") + "Ajouter la date limite à mon agenda"}</a>` : ""}
       <p class="muted small">Où trouver ces infos : sur ta police ou tes conditions générales, rubrique « durée » ou « résiliation ».</p>
     </div>
     ${editIdx !== -1 && typeof aiReady === "function" && aiReady() ? `<button class="btn full" id="btn-ask-contrat">${ic("chat")}Une question sur ce contrat ?</button>` : ""}
@@ -191,6 +191,13 @@ $("#bottombar").addEventListener("click", (e) => {
     if (editIdx === -1) admin.contrats.push(draftC); else admin.contrats[editIdx] = draftC;
     saveAdmin(); if (typeof syncLiensFinances === "function") syncLiensFinances(); draftC = null; go("contrats");
   }
+});
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-cagenda]"); if (!a || current !== "contrat-edit" || !draftC) return;
+  draftC.agendaFor = a.dataset.cagenda;
+  if (editIdx !== -1 && admin.contrats[editIdx] && admin.contrats[editIdx].id === draftC.id) { admin.contrats[editIdx].agendaFor = a.dataset.cagenda; saveAdmin(); }
+  setTimeout(() => { if (current === "contrat-edit") renderContratEdit(); }, 300);
 });
 
 // L'accueil a été dessiné avant le chargement de ce module : on le redessine pour afficher les échéances.

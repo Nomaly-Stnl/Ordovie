@@ -413,3 +413,11 @@ body.viewer-on{overflow:hidden;}
 .bs-inv{background:#c98bdb;}
 .invest-line{margin-top:12px;}
 .invest-line .li-head strong{font-variant-numeric:tabular-nums;}
+
+/* 0.37.0 — document lu par l'IA, agenda déjà ajouté */
+.doc-ic{position:relative;}
+.doc-ic.ai-no{color:var(--muted);border-style:dashed;}
+.ai-badge{position:absolute;right:-5px;bottom:-5px;width:17px;height:17px;border-radius:50%;background:var(--green);color:#0b0f16;display:flex;align-items:center;justify-content:center;border:2px solid var(--card);}
+.ai-badge .ic{stroke-width:3;}
+.btn.added{border-color:var(--border);color:var(--muted);font-weight:500;}
+.btn.added .ic{color:var(--green);}

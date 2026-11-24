@@ -56,9 +56,9 @@ function docListHtml(items) {
   return items.sort((a, b) => (a.cat > b.cat ? 1 : a.cat < b.cat ? -1 : 0) || docYear(b.d) - docYear(a.d) || String(a.d.nom).localeCompare(String(b.d.nom))).map((x) => {
     const e = x.src === "vault" ? docExpiry(x.d) : null, n = e ? daysUntil(e) : null;
     return `<button class="card doc-row" ${x.src === "vault" ? `data-vdoc="${x.i}"` : `data-cdoc="${x.ci}"`}>
-      <span class="doc-ic">${ic("doc", 20)}</span>
+      <span class="doc-ic ${x.d.transcription ? "ai-ok" : x.d.files.length ? "ai-no" : ""}" title="${x.d.transcription ? "Lu par l'IA" : "Pas encore lu par l'IA"}">${ic("doc", 20)}${x.d.transcription ? `<i class="ai-badge">${ic("check", 11)}</i>` : ""}</span>
       <span class="doc-main"><span class="c-title">${esc(x.d.nom || "Document")}</span>
-        <span class="r-sub">${x.src === "contrat" ? "Contrat · " + esc(x.contrat.fournisseur || x.contrat.type) : esc(x.cat)} · ${x.d.files.length} page(s)${x.d.transcription ? " · transcrit" : ""}${x.src === "vault" ? linkedTo(x.d.id) : ""}${x.arch ? ' · <span class="tag">archivé</span>' : ""}</span>
+        <span class="r-sub">${x.src === "contrat" ? "Contrat · " + esc(x.contrat.fournisseur || x.contrat.type) : esc(x.cat)} · ${x.d.files.length} page(s)${x.d.transcription ? ' · <span class="pos">lu par l\'IA</span>' : x.d.files.length ? ' · <span class="gold">pas encore lu par l\'IA</span>' : ""}${x.src === "vault" ? linkedTo(x.d.id) : ""}${x.arch ? ' · <span class="tag">archivé</span>' : ""}</span>
         ${e ? `<span class="r-sub ${n < 0 ? "neg" : n <= 30 ? "neg" : n <= 90 ? "gold" : ""}">${n < 0 ? "Expiré le " : "Expire le "}${fmtDate(x.d.expire)}</span>` : ""}</span>
     </button>`;
   }).join("");

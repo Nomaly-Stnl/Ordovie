@@ -49,6 +49,16 @@ function gcalLink(titre, isoDate, details, rep) {
   return "https://calendar.google.com/calendar/render?" + p.toString();
 }
 
+// Clé de l'événement envoyé à l'agenda : un rappel annuel/mensuel répété par l'agenda reste « ajouté »
+// même quand sa date avance d'une période ; modifier la date ou la répétition réactive le bouton.
+function agendaKey(r) { return (r.repete === "annuelle" ? String(r.date).slice(5) : r.repete === "mensuelle" ? String(r.date).slice(8) : r.date) + "|" + (r.repete || ""); }
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-ragenda]"); if (!a || current !== "rappels") return;
+  const r = rappels()[Number(a.dataset.ragenda)]; if (!r) return;
+  r.agendaFor = agendaKey(r); saveAdmin();
+  setTimeout(() => { if (current === "rappels") renderRappels(); }, 300); // laisse le lien s'ouvrir avant de redessiner
+});
+
 function renderRappels() {
   setTitle("Rappels"); setBottomBar('<button class="btn primary btn-main" id="btn-new-rappel">+ Nouveau rappel</button>');
   const list = rappels().map((r, i) => ({ r, i, d: nextDate(r) })).sort((a, b) => (a.r.fait - b.r.fait) || ((a.d ? a.d.getTime() : Infinity) - (b.d ? b.d.getTime() : Infinity)));
@@ -60,7 +70,7 @@ function renderRappels() {
         <div class="r-sub">${r.fait ? "✓ fait" : d ? (n < 0 ? "en retard · " : n === 0 ? "aujourd'hui · " : "dans " + n + " j · ") + fmtDate(r.date) : "sans date"}${r.notes ? " · " + esc(r.notes) : ""}</div>
         <div class="btn-row">
           ${!r.fait ? `<button class="btn sm" data-rdone="${i}">✓ Fait</button>` : `<button class="btn sm" data-rundo="${i}">Rétablir</button>`}
-          ${d && !r.fait ? `<a class="btn sm" href="${gcalLink(r.titre, r.date, r.notes, r.repete)}" target="_blank" rel="noopener">${ic("calendar", 15)}Agenda</a>` : ""}
+          ${d && !r.fait ? `<a class="btn sm ${r.agendaFor === agendaKey(r) ? "added" : ""}" data-ragenda="${i}" href="${gcalLink(r.titre, r.date, r.notes, r.repete)}" target="_blank" rel="noopener">${ic(r.agendaFor === agendaKey(r) ? "check" : "calendar", 15)}${r.agendaFor === agendaKey(r) ? "Dans l'agenda" : "Agenda"}</a>` : ""}
           <button class="link-btn" data-redit="${i}">Modifier</button>
         </div></div>`; }).join("") || (rEdit ? "" : '<div class="card"><p class="muted">Aucun rappel. Ajoute ceux que rien d\'autre dans l\'app ne connaît : expertise, vignette, pneus, versement 3a…</p></div>')}
     <p class="muted small">Les rappels apparaissent dans « À traiter » sur l'accueil quelques jours avant. Pour une vraie notification sur ton téléphone, touche <strong>Agenda</strong> : le rappel s'ajoute à Google Agenda, qui te préviendra.</p>`;
