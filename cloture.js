@@ -41,14 +41,16 @@ function startCloture() {
   draft.positions.forEach((p) => { origLens[p.id] = { a: (p.achats || []).length, v: (p.ventes || []).length }; });
   // Ordre : le quotidien d'abord (revenus, comptes, charges), l'investissement ensuite.
   const steps = ["month", "revenus", "comptes", "fixes", "variables", "objectifs", "dettes", "physique", "etf", "crypto", "projets", "recap"];
-  if (typeof syncLiens === "function") syncLiens(draft.budget); // primes des contrats liés à jour
-  wz = { month: previousCalendarMonth(), draft, i: 0, steps, origLens, ui: {} };
+  if (typeof syncLiens === "function") syncLiens(draft.budget, draft.dettes); // primes des contrats et mensualités liées à jour
+  wz = { month: previousCalendarMonth(), draft, i: 0, steps, origLens, ui: {}, reserveBase: Math.max(0, Number(state.reserve) || 0), reserveEdited: false };
   go("cloture");
 }
 
 /* ---------- rendu ---------- */
 function renderCloture() {
   if (!wz) { go("finances"); return; }
+  if (typeof syncLiens === "function") syncLiens(wz.draft.budget, wz.draft.dettes); // une mensualité modifiée à l'étape Dettes suit
+  if (typeof reserveAuto === "function") reserveAuto();
   const st = wz.steps[wz.i];
   setTitle("Clôture — " + monthLabel(wz.month));
   const isLast = wz.i === wz.steps.length - 1;
@@ -84,6 +86,7 @@ function pageComptes() {
       </div>`).join("")}
     <p class="muted small">Total liquidités <strong id="lv-cash"></strong> · 3e pilier <strong id="lv-3a"></strong></p>
   </div>
+  ${typeof reserveFieldHtml === "function" ? reserveFieldHtml("comptes") : ""}
   ${wz.ui.newCompte ? `<div class="card"><div class="c-title">Nouveau compte</div>
       ${tf("__new.nom", "", "Nom (ex. Compte épargne 2)")}
       <label class="field">Type</label>
@@ -210,7 +213,8 @@ function pageDettes() {
   return `${cards || '<div class="card"><p class="muted">Aucune dette. Patrimoine net = actifs.</p></div>'}${adder}`;
 }
 function budgetLines(key) {
-  return (wz.draft.budget[key] || []).map((r, i) => key === "fixes" && r.contrats && r.contrats.length && typeof ligneLieeHtml === "function" ? ligneLieeHtml(r, i) : `<div class="line-item"><div class="li-head"><span>${esc(r.nom)}</span>
+  const resv = (r, i) => key === "fixes" ? ` <label class="res-chk"><input type="checkbox" data-resv="${i}" ${r.reserve ? "checked" : ""}>réservé</label>` : "";
+  return (wz.draft.budget[key] || []).map((r, i) => key === "fixes" && ((r.contrats && r.contrats.length) || r.dette) && typeof ligneLieeHtml === "function" ? ligneLieeHtml(r, i, resv(r, i)) : `<div class="line-item"><div class="li-head"><span>${esc(r.nom)}${resv(r, i)}</span>
       <button class="link-btn" data-rm="budget.${key}.${i}" data-rmname="${esc(r.nom)}">Retirer</button></div>
     <input type="text" inputmode="decimal" class="mid-input" data-wz="budget.${key}.${i}.montant" value="${esc(r.montant)}"></div>`).join("") || '<p class="muted small">Aucune ligne.</p>';
 }
@@ -227,7 +231,9 @@ function pageRevenus() {
 }
 function pageFixes() {
   return `${typeof liensHtml === "function" ? liensHtml() : ""}<div class="card">${budgetLines("fixes")}
-    <p class="muted small">Loyer, assurances, impôts… Inchangé ? « Suivant ». Total <strong id="lv-fix"></strong></p></div>
+    <p class="muted small">Loyer, assurances, impôts… Inchangé ? « Suivant ». Total <strong id="lv-fix"></strong></p>
+    <p class="muted small">« Réservé » : montant que tu mets de côté pour une facture à venir (impôts, assurance annuelle…). Il reste une charge dans ton budget, mais il est exclu de ton patrimoine tant que la facture n'est pas payée.</p></div>
+    ${typeof reserveFieldHtml === "function" ? reserveFieldHtml("fixes") : ""}
     ${budgetAdder("fixes", "Nouvelle charge fixe")}`;
 }
 function pageVariables() {
@@ -247,7 +253,7 @@ function pageProjets() {
 }
 
 function pageRecap() {
-  const t = onDraft(() => ({ cash: totalCash(), p3a: total3a(), etf: totalETF(), crypto: totalCrypto(), phys: totalPhysique(), dettes: totalDettes(), total: patrimoineTotal() }));
+  const t = onDraft(() => ({ cash: totalCash(), p3a: total3a(), etf: totalETF(), crypto: totalCrypto(), phys: totalPhysique(), dettes: totalDettes(), res: totalReserve(), total: patrimoineTotal() }));
   const ks = Object.keys(state.historique).filter((k) => k < wz.month).sort();
   const pk = ks.length ? ks[ks.length - 1] : null, h = pk ? state.historique[pk] : null;
   const line = (n, v, prev) => `<div class="row"><div class="r-name">${esc(n)}</div><div class="r-val">${fmtCHF(v)}${prev !== null && prev !== undefined ? `<div class="r-sub ${v - prev >= 0 ? "pos" : "neg"}">${signed(v - prev)}</div>` : ""}</div></div>`;
@@ -264,6 +270,7 @@ function pageRecap() {
       ${line("Liquidités", t.cash, h && h.cash)}${line("3e pilier", t.p3a, h && h.pilier3a)}
       ${line("ETF / actions", t.etf, h && h.etf)}${line("Crypto", t.crypto, h && h.crypto)}
       ${line("Actifs physiques", t.phys, h && h.physique)}${t.dettes ? line("Dettes", -t.dettes, h ? -(h.dettes || 0) : null) : ""}
+      ${t.res ? line("Réservé aux factures", -t.res, h ? -(h.reserve || 0) : null) : ""}
     </div>
     <div class="list" style="margin-top:12px;">
       <div class="row"><div class="r-name">Revenus du mois</div><div class="r-val">${fmtCHF(onDraft(budgetRevenusTotal))}</div></div>
@@ -330,6 +337,8 @@ function wzValidate() {
   });
   (wz.draft.dettes || []).forEach((x) => { delete x._touched; });
   (wz.draft.objectifs || []).forEach((o) => { if (Array.isArray(o.versements)) o.versements = o.versements.filter((v) => parseNum(v.montant) !== 0); });
+  if (typeof syncLiens === "function") syncLiens(wz.draft.budget, wz.draft.dettes);
+  if (typeof reserveAuto === "function") reserveAuto();
   const inv = investiDuMois();
   state = wz.draft;
   closeMonth(wz.month);

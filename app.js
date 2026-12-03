@@ -2,7 +2,7 @@
 // Le moteur de calcul vient de finance-core.js (copie conforme de Gestion Finances v20).
 "use strict";
 
-const APP_VERSION = "0.37.0"; // garder aligné avec VERSION dans sw.js
+const APP_VERSION = "0.39.0"; // garder aligné avec VERSION dans sw.js
 const SETTINGS_KEY = "ordovie_settings_v1";
 const DATA_KEY = "ordovie_finances_v1";
 
@@ -111,6 +111,7 @@ function todoItems() {
   if (typeof docAlerts === "function") items.push(...docAlerts());
   if (typeof taxAlerts === "function") items.push(...taxAlerts());
   if (typeof rappelAlerts === "function") items.push(...rappelAlerts());
+  if (typeof detteAlerts === "function") items.push(...detteAlerts());
   const d = daysSince(settings.lastExport);
   if (settings.demo || (onboardVisible() && !settings.lastExport)) { /* démo ou premiers pas : déjà signalé ailleurs */ }
   else if (d === null) items.push({ c: "red", t: "Aucune sauvegarde chiffrée faite (Paramètres)" });
@@ -165,7 +166,8 @@ function renderHome() {
       <div class="big">${money(total)}</div>
       <div class="delta ${delta === null ? "muted" : delta >= 0 ? "pos" : "neg"}">
         ${delta === null ? "Aucune clôture pour comparer" : signed(delta) + " depuis la clôture de " + monthLabel(lastHistoryMonth())}
-      </div>`;
+      </div>
+      ${totalReserve() > 0 ? `<div class="delta muted">Hors ${money(totalReserve())} réservés aux factures</div>` : ""}`;
   } else {
     summary = `<div class="label">Patrimoine net</div><div class="big">—</div>
       <div class="delta muted">Aucune donnée sur cet appareil</div>`;
@@ -224,7 +226,7 @@ function renderFinances() {
     <div class="summary">${eyeBtn()}
       <div class="label">Patrimoine net</div>
       <div class="big">${money(patrimoineTotal())}</div>
-      <div class="delta muted">Actifs ${money(actifs)}${dettes ? " · dettes " + money(dettes) : ""}</div>
+      <div class="delta muted">Actifs ${money(actifs)}${dettes ? " · dettes " + money(dettes) : ""}${totalReserve() ? " · réservé factures " + money(totalReserve()) : ""}</div>
     </div>
 
     <div class="section-title">Répartition <span class="legend"><i class="target-dot"></i> cible</span></div>
@@ -346,7 +348,7 @@ async function renderSettings() {
         <button class="btn primary" id="save-key">Enregistrer</button>
         ${hasKey ? '<button class="btn" id="clear-key">Effacer</button>' : ""}
       </div>
-      ${hasKey ? `<label class="field">Modèle utilisé</label>
+      ${hasKey && settings.advanced ? `<label class="field">Modèle utilisé</label>
       <div class="model-line"><strong>${esc(typeof aiModel === "function" ? aiModel() : "")}</strong>
         <button class="btn sm" id="btn-test-ai">Tester la connexion</button></div>
       <div id="ai-models"></div>` : ""}
@@ -359,6 +361,11 @@ async function renderSettings() {
       Protège contre un nettoyage automatique du navigateur. Seule une sauvegarde gardée hors du téléphone protège contre la perte du téléphone.</p>
       ${persisted ? "" : '<button class="btn" id="persist">Activer</button>'}
       <p class="muted small" id="storage-size">Calcul de la taille des documents…</p>
+    </div>
+
+    <div class="card">
+      <label class="tax-chk"><input type="checkbox" id="adv-toggle" ${settings.advanced ? "checked" : ""}>
+        <span><strong>Options avancées</strong><span class="r-sub">Choix du modèle d'IA, test de connexion, export JSON non chiffré. Inutile au quotidien.</span></span></label>
     </div>
 
     <div class="card danger-zone">
@@ -503,6 +510,7 @@ $("#bottombar").addEventListener("click", (e) => {
 });
 $("#screen").addEventListener("change", (e) => {
   if (e.target.dataset && e.target.dataset.profil) { settings.profil = settings.profil || {}; settings.profil[e.target.dataset.profil] = e.target.value.trim(); saveSettings(); return; }
+  if (e.target.id === "adv-toggle") { settings.advanced = e.target.checked; saveSettings(); renderSettings(); return; }
   if (e.target.id === "ai-model") { settings.aiModel = e.target.value; saveSettings(); go("settings"); alert("Modèle enregistré : " + e.target.value); return; }
   if (e.target.id === "file-import" && e.target.files[0]) { importFile(e.target.files[0]); e.target.value = ""; }
 });

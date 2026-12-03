@@ -115,12 +115,12 @@ let budMonth = ""; // "" = budget actuel, sinon "AAAA-MM" d'une clôture qui a g
 function tabBudget() {
   const withDetail = historiqueMonthsSorted().filter((k) => state.historique[k].budget).slice(-6).reverse();
   const h = budMonth && state.historique[budMonth] && state.historique[budMonth].budget;
-  const src = h ? h : { fixes: (state.budget.fixes || []).map((x) => [x.nom, Number(x.montant) || 0]), variables: (state.budget.variables || []).map((x) => [x.nom, Number(x.montant) || 0]), projets: (state.budget.projets || []).map((x) => [x.nom, Number(x.montant) || 0]) };
+  const src = h ? h : { fixes: (state.budget.fixes || []).map((x) => [x.nom, Number(x.montant) || 0, x.reserve ? 1 : 0]), variables: (state.budget.variables || []).map((x) => [x.nom, Number(x.montant) || 0]), projets: (state.budget.projets || []).map((x) => [x.nom, Number(x.montant) || 0]) };
   const rev = h ? Number(state.historique[budMonth].revenus) || 0 : budgetRevenusTotal();
   // Investi : achats − ventes saisis à la clôture du mois choisi (budget actuel = dernière clôture).
   const hk = h ? budMonth : lastHistoryMonth(), invObj = hk && state.historique[hk] && state.historique[hk].investi;
   const inv = invObj ? Number(invObj.total) || 0 : 0;
-  const rows = [].concat(src.fixes.map(([n, v]) => ({ n, v, k: "fix" })), src.variables.map(([n, v]) => ({ n, v, k: "var" })), (src.projets || []).map(([n, v]) => ({ n, v, k: "proj" })))
+  const rows = [].concat(src.fixes.map(([n, v, r]) => ({ n, v, k: "fix", r })), src.variables.map(([n, v]) => ({ n, v, k: "var" })), (src.projets || []).map(([n, v]) => ({ n, v, k: "proj" })))
     .filter((r) => r.v > 0).sort((a, b) => b.v - a.v);
   const tot = (k) => rows.filter((r) => r.k === k).reduce((s, r) => s + r.v, 0);
   const dep = rows.reduce((s, r) => s + r.v, 0), max = rows.length ? rows[0].v : 1, ep = rev - dep - Math.max(0, inv);
@@ -141,7 +141,7 @@ function tabBudget() {
       <p class="muted small">Revenus ${h ? "de " + esc(monthLabel(budMonth)) : "du budget"} : ${money(rev)} / mois.${invObj && invObj.detail && invObj.detail.length ? `<br>Investi${h ? "" : " (clôture de " + esc(monthLabel(hk)) + ")"} : ${invObj.detail.map(([n, v]) => esc(n) + " " + money(v)).join(" · ")}` : ""}</p>
     </div>
     <div class="section-title">Par poste</div>
-    <div class="card bud-bars">${rows.map((r) => `<div class="bb-row"><div class="bb-head"><span>${esc(r.n)}</span><span><strong>${money(r.v)}</strong> <span class="r-sub">${pct(r.v)}</span></span></div>
+    <div class="card bud-bars">${rows.map((r) => `<div class="bb-row"><div class="bb-head"><span>${esc(r.n)}${r.r ? ' <span class="tag">réservé</span>' : ""}</span><span><strong>${money(r.v)}</strong> <span class="r-sub">${pct(r.v)}</span></span></div>
       <div class="bb-track"><span class="bs-${r.k}" style="width:${Math.max(2, r.v / max * 100)}%"></span></div></div>`).join("")}</div>
     <p class="muted small">${h ? "Détail enregistré lors de la clôture." : "Budget actuel (montants de ta dernière clôture, mis à jour à chaque clôture)."} Le détail par mois est gardé pour les clôtures faites à partir de cette version.</p>`;
 }

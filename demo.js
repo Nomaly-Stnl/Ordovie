@@ -32,7 +32,7 @@ function shiftAll(o, d, skip) {
 function demoPayload() {
   const now = new Date(), delta = now.getFullYear() * 12 + now.getMonth() - DEMO_REF;
   const data = JSON.parse(JSON.stringify(DEMO_DATA));
-  const skip = ["nom", "titre", "notes", "texte", "resume", "content", "note", "data", "remarques", "details", "demarche", "numero"];
+  const skip = ["nom", "titre", "notes", "texte", "resume", "content", "note", "data", "remarques", "details", "demarche", "numero", "echeance", "debut"]; // échéances de contrats : dates réelles (ex. LAMal au 31.12), l'app les fait avancer d'elle-même
   const f = shiftAll(data.finances, delta, skip), a = shiftAll(data.admin, delta, skip);
   const hist = {}; Object.keys(data.finances.historique).forEach((k) => { hist[shiftStr(k, delta)] = f.historique[k]; });
   f.historique = hist;

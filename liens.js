@@ -16,11 +16,47 @@ const round2 = (x) => Math.round(x * 100) / 100;
 function contratById(id) { return (admin.contrats || []).find((c) => c.id === id && !c._new); }
 function lienLigne(budget, contratId) { return (budget.fixes || []).find((l) => (l.contrats || []).includes(contratId)); }
 
+/* ---------- dettes (leasing, crédit) : la charge fixe suit la mensualité ---------- */
+const curMonthKey = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+// Dette encore remboursée ce mois-ci ? (solde restant, et fin de contrat pas dépassée)
+function detteActive(d, monthKey) {
+  if (!d || !(Number(d.mensualite) > 0)) return false;
+  if (/^\d{4}-\d{2}$/.test(d.finContrat || "") && d.finContrat < (monthKey || curMonthKey())) return false;
+  return !(Number(d.solde) <= 0 && d.solde !== "" && d.solde !== undefined);
+}
+function detteLigne(budget, id) { return (budget.fixes || []).find((l) => l.dette === id); }
+function dettesNonLiees(budget, dettes) { return (dettes || []).filter((d) => d.id && Number(d.mensualite) > 0 && detteActive(d) && !detteLigne(budget, d.id)); }
+const DETTE_CIBLES = { Leasing: /leasing/i, Hypothèque: /hypoth/i, Crédit: /crédit|credit|prêt|pret/i };
+function cibleDette(budget, d) {
+  const re = DETTE_CIBLES[d.type] || /leasing|crédit|prêt/i;
+  return (budget.fixes || []).find((l) => !l.dette && !(l.contrats || []).length && (re.test(l.nom) || l.nom === d.nom)) || null;
+}
+function lierDette(budget, d, ligne) {
+  if (!ligne) { ligne = { id: uid("b"), nom: d.nom, montant: 0 }; budget.fixes.push(ligne); }
+  ligne.dette = d.id;
+}
+// Accueil : prévenir de la dernière mensualité (le budget va se libérer).
+function detteAlerts() {
+  if (!state) return [];
+  const now = new Date(), cur = now.getFullYear() * 12 + now.getMonth();
+  return (state.dettes || []).filter((d) => /^\d{4}-\d{2}$/.test(d.finContrat || "") && Number(d.mensualite) > 0).map((d) => {
+    const [y, m] = d.finContrat.split("-").map(Number), n = (y * 12 + m - 1) - cur;
+    return n >= 0 && n <= 2 ? { c: "", t: `${d.nom} : dernière mensualité en ${monthLabel(d.finContrat)}${n === 0 ? " (ce mois)" : ""}` } : null;
+  }).filter(Boolean);
+}
+
 // Recalcule les lignes liées. Retourne true si un montant a changé.
-function syncLiens(budget) {
+function syncLiens(budget, dettes) {
   if (!budget || !budget.fixes) return false;
   let changed = false;
   for (const l of budget.fixes) {
+    if (l.dette) {
+      const d = (dettes || []).find((x) => x.id === l.dette);
+      if (!d) { delete l.dette; changed = true; continue; } // dette supprimée : la ligne redevient manuelle
+      const v = detteActive(d, typeof wz !== "undefined" && wz ? wz.month : null) ? round2(Number(d.mensualite) || 0) : 0;
+      if (Number(l.montant) !== v) { l.montant = v; changed = true; }
+      continue;
+    }
     if (!l.contrats || !l.contrats.length) continue;
     l.contrats = l.contrats.filter((id) => contratById(id));
     if (!l.contrats.length) { delete l.contrats; changed = true; continue; } // contrats supprimés : la ligne redevient manuelle
@@ -30,7 +66,7 @@ function syncLiens(budget) {
   return changed;
 }
 // Après une modification de contrat : met à jour le budget courant des finances.
-function syncLiensFinances() { if (state && state.budget && syncLiens(state.budget)) saveData(); }
+function syncLiensFinances() { if (state && state.budget && syncLiens(state.budget, state.dettes)) saveData(); }
 
 function cibleLigne(budget, c) {
   const def = LIEN_CIBLES[c.type]; if (!def) return null;
@@ -49,21 +85,47 @@ function lier(budget, c, ligne) {
 
 /* ---------- étape « Charges fixes » de la clôture ---------- */
 function liensHtml() {
-  const b = wz.draft.budget, libres = contratsNonLies(b);
-  if (!libres.length) return "";
-  return `<div class="card lien-card"><div class="c-title">Depuis tes contrats</div>
-    <p class="muted small">Lie une charge à ses contrats : son montant suivra automatiquement les primes.</p>
+  const b = wz.draft.budget, libres = contratsNonLies(b), dl = dettesNonLiees(b, wz.draft.dettes);
+  if (!libres.length && !dl.length) return "";
+  return `<div class="card lien-card"><div class="c-title">Depuis tes ${libres.length && dl.length ? "contrats et dettes" : libres.length ? "contrats" : "dettes"}</div>
+    <p class="muted small">Lie une charge : son montant suivra automatiquement la prime ou la mensualité.</p>
+    ${dl.map((d) => { const cible = cibleDette(b, d);
+      return `<div class="lien-row"><div><strong>${esc(d.nom)}</strong><span class="r-sub">${esc(d.type || "Dette")} · ${fmtCHF2(Number(d.mensualite) || 0)}/mois${d.finContrat ? " · jusqu'en " + esc(monthLabel(d.finContrat)) : ""}</span></div>
+        <button class="btn sm" data-lkd="${esc(d.id)}">${cible ? "Lier à « " + esc(cible.nom) + " »" : "Ajouter comme charge"}</button></div>`; }).join("")}
     ${libres.map((c) => { const cible = cibleLigne(b, c);
       return `<div class="lien-row"><div><strong>${esc(c.fournisseur || c.type)}</strong><span class="r-sub">${esc(c.type)} · ${fmtCHF2(primeMensuelle(c))}/mois</span></div>
         <button class="btn sm" data-lk="${esc(c.id)}">${cible ? "Lier à « " + esc(cible.nom) + " »" : "Ajouter comme charge"}</button></div>`; }).join("")}
-    ${libres.length > 1 ? `<button class="btn primary full" data-lk-all="1">Tout lier (${libres.length})</button>` : ""}
+    ${libres.length + dl.length > 1 ? `<button class="btn primary full" data-lk-all="1">Tout lier (${libres.length + dl.length})</button>` : ""}
   </div>`;
 }
 // Ligne liée : montant en lecture seule (il se modifie dans la fiche du contrat).
-function ligneLieeHtml(r, i) {
-  const noms = r.contrats.map((id) => contratById(id)).filter(Boolean).map((c) => c.fournisseur || c.type).join(", ");
-  return `<div class="line-item"><div class="li-head"><span>${esc(r.nom)}</span><button class="link-btn" data-unlk="${i}">Délier</button></div>
-    <div class="linked-val"><strong>${fmtCHF2(r.montant)}</strong><span class="r-sub">${ic("link", 13)} suit : ${esc(noms)}</span></div></div>`;
+function ligneLieeHtml(r, i, extra) {
+  let src, fin = "";
+  if (r.dette) {
+    const d = (wz.draft.dettes || []).find((x) => x.id === r.dette);
+    src = "dette " + (d ? d.nom : "?") + (d && d.finContrat ? " · jusqu'en " + monthLabel(d.finContrat) : "");
+    if (d && !detteActive(d, wz.month)) fin = `<p class="small gold">Remboursement terminé : cette charge peut être retirée. <button class="link-btn" data-rm="budget.fixes.${i}" data-rmname="${esc(r.nom)}">Retirer</button></p>`;
+  } else src = r.contrats.map((id) => contratById(id)).filter(Boolean).map((c) => c.fournisseur || c.type).join(", ");
+  return `<div class="line-item"><div class="li-head"><span>${esc(r.nom)}${extra || ""}</span><button class="link-btn" data-unlk="${i}">Délier</button></div>
+    <div class="linked-val"><strong>${fmtCHF2(r.montant)}</strong><span class="r-sub">${ic("link", 13)} suit : ${esc(src)}</span></div>${fin}</div>`;
+}
+
+/* ---------- réserve pour factures : estimée par l'app, corrigée par toi le mois du paiement ---------- */
+function reserveLignes(budget) { return (budget.fixes || []).filter((l) => l.reserve).reduce((s, l) => s + (Number(l.montant) || 0), 0); }
+function reserveEstimee() { return round2(wz.reserveBase + reserveLignes(wz.draft.budget)); }
+function reserveAuto() { if (wz && !wz.reserveEdited) wz.draft.reserve = reserveEstimee(); }
+function reserveFieldHtml(where) {
+  const lines = reserveLignes(wz.draft.budget);
+  // Comptes : dès qu'une réserve existe. Charges fixes : seulement à la première mise en place (sinon doublon).
+  if (where === "comptes" ? !(wz.reserveBase > 0 || lines > 0) : !(lines > 0 && !(wz.reserveBase > 0))) return "";
+  const cash = onDraft(() => totalCash()), v = Number(wz.draft.reserve) || 0;
+  return `<div class="card reserve-card">
+    <div class="li-head"><span class="c-title">Dont réservé aux factures</span></div>
+    <input type="text" inputmode="decimal" class="mid-input" data-wz="reserve" value="${esc(v)}">
+    <p class="muted small">${wz.reserveBase > 0 ? `Estimé : ${fmtCHF(wz.reserveBase)} le mois dernier + ${fmtCHF(lines)} mis de côté ce mois.` : `Indique combien est <strong>déjà</strong> mis de côté aujourd'hui pour ces factures (les ${fmtCHF(lines)} de ce mois compris).`}
+      <strong>Tu as payé une facture ce mois ?</strong> Baisse ce montant d'autant (et ne la saisis pas en dépense : elle est déjà comptée chaque mois).
+      Disponible réellement : <strong id="lv-dispo">${fmtCHF(cash - v)}</strong></p>
+  </div>`;
 }
 
 $("#screen").addEventListener("click", (e) => {
@@ -71,8 +133,23 @@ $("#screen").addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
   const b = wz.draft.budget;
   if (t.dataset.lk) { const c = contratById(t.dataset.lk); if (c) lier(b, c, cibleLigne(b, c)); }
-  else if (t.dataset.lkAll) { contratsNonLies(b).forEach((c) => lier(b, c, cibleLigne(b, c))); }
-  else if (t.dataset.unlk !== undefined) { const l = b.fixes[Number(t.dataset.unlk)]; if (l) delete l.contrats; }
+  else if (t.dataset.lkd) { const d = (wz.draft.dettes || []).find((x) => x.id === t.dataset.lkd); if (d) lierDette(b, d, cibleDette(b, d)); }
+  else if (t.dataset.lkAll) { contratsNonLies(b).forEach((c) => lier(b, c, cibleLigne(b, c))); dettesNonLiees(b, wz.draft.dettes).forEach((d) => lierDette(b, d, cibleDette(b, d))); }
+  else if (t.dataset.unlk !== undefined) { const l = b.fixes[Number(t.dataset.unlk)]; if (l) { delete l.contrats; delete l.dette; } }
   else return;
+  syncLiens(b, wz.draft.dettes);
   renderCloture();
+});
+// Coche « réservé » sur une charge fixe ; saisie manuelle de la réserve (elle n'est alors plus recalculée ce mois-ci).
+$("#screen").addEventListener("change", (e) => {
+  if (typeof wz === "undefined" || !wz || current !== "cloture" || e.target.dataset.resv === undefined) return;
+  const l = wz.draft.budget.fixes[Number(e.target.dataset.resv)]; if (!l) return;
+  l.reserve = e.target.checked; if (!l.reserve) delete l.reserve;
+  renderCloture();
+});
+$("#screen").addEventListener("input", (e) => {
+  if (typeof wz === "undefined" || !wz || current !== "cloture" || e.target.dataset.wz !== "reserve") return;
+  wz.reserveEdited = true;
+  const el = document.getElementById("lv-dispo");
+  if (el) el.textContent = fmtCHF(onDraft(() => totalCash()) - (parseNum(e.target.value) || 0));
 });

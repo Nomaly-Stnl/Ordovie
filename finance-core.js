@@ -136,7 +136,10 @@ function totalCash(){ return sum(comptesByCat("Cash").map(c=>c.solde)); }
 function total3a(){ return sum(comptesByCat("3a").map(c=>c.solde)); }
 function totalActifs(){ return totalCash()+total3a()+totalETF()+totalCrypto()+totalPhysique(); }
 function totalDettes(){ return sum((state.dettes||[]).map(d=>d.solde)); }
-function patrimoineTotal(){ return totalActifs()-totalDettes(); }
+// Ordovie : argent mis de côté pour des factures à venir (impôts, assurances…). Il est sur les comptes,
+// mais déjà dû : on l'exclut du patrimoine net (sinon hausse « trop belle » puis chute au paiement).
+function totalReserve(){ return Math.max(0, Number(state.reserve)||0); }
+function patrimoineTotal(){ return totalActifs()-totalDettes()-totalReserve(); }
 function detteInteretAnnuel(d){ return (Number(d.solde)||0) * (Number(d.taux)||0); }
 function detteInteretMensuel(d){ return detteInteretAnnuel(d)/12; }
 function detteProgression(d){
@@ -187,7 +190,7 @@ function lastHistoryMonth(){ const k=historiqueMonthsSorted(); return k.length?k
 function previousHistoryMonth(){ const k=historiqueMonthsSorted(); return k.length>=2?k[k.length-2]:null; }
 function lastHistoryEntry(){ const m=lastHistoryMonth(); return m?state.historique[m]:null; }
 function historyActifs(entry){ return (entry.cash||0)+(entry.pilier3a||0)+(entry.etf||0)+(entry.crypto||0)+(entry.physique||0); }
-function historyTotal(entry){ return historyActifs(entry)-(entry.dettes||0); }
+function historyTotal(entry){ return historyActifs(entry)-(entry.dettes||0)-(entry.reserve||0); }
 function firstMonthOfYear(year){ const ks=historiqueMonthsSorted().filter(k=>k.startsWith(String(year))); return ks.length?ks[0]:null; }
 
 function projetsSnapshot(){
@@ -212,9 +215,9 @@ function allProjectIdsEverUsed(){
 function closeMonth(monthKey){
   state.historique[monthKey] = {
     cash: totalCash(), pilier3a: total3a(), etf: totalETF(), crypto: totalCrypto(), physique: totalPhysique(),
-    dettes: totalDettes(), projets: projetsSnapshot(), revenus: budgetRevenusTotal(), depenses: budgetDepensesTotal(),
+    dettes: totalDettes(), reserve: totalReserve(), projets: projetsSnapshot(), revenus: budgetRevenusTotal(), depenses: budgetDepensesTotal(),
     // détail par ligne (Ordovie) : permet de revoir la répartition d'un mois passé dans Analyses
-    budget: { fixes: (state.budget.fixes||[]).map(x=>[x.nom, Number(x.montant)||0]), variables: (state.budget.variables||[]).map(x=>[x.nom, Number(x.montant)||0]),
+    budget: { fixes: (state.budget.fixes||[]).map(x=>[x.nom, Number(x.montant)||0, x.reserve?1:0]), variables: (state.budget.variables||[]).map(x=>[x.nom, Number(x.montant)||0]),
               projets: (state.budget.projets||[]).map(x=>[x.nom, Number(x.montant)||0]) }
   };
 }
@@ -227,7 +230,7 @@ function purgeProjectFromHistory(pid){
 
 /* ---------- objectifs ---------- */
 function fondsUrgenceCible(){ return state.params.moisFondsUrgence * budgetFixesTotal(); }
-function fondsUrgenceActuel(){ return totalCash(); }
+function fondsUrgenceActuel(){ return Math.max(0, totalCash()-totalReserve()); }
 function fondsUrgenceProgress(){ const c=fondsUrgenceCible(); return c>0?Math.min(fondsUrgenceActuel()/c,1):0; }
 
 // Solde 3a au 1er janvier de l'année fiscale : clôture "<année-1>-12" de l'historique si elle existe,
