@@ -123,7 +123,23 @@ function reserveDepart() {
   const prev = ks.filter((k) => k < wz.month).pop();
   return prev && state.historique[prev].reserve != null ? Math.max(0, Number(state.historique[prev].reserve) || 0) : 0;
 }
-function reserveBrute() { wz.reserveBase = reserveDepart(); return wz.reserveManual != null ? wz.reserveManual : round2(wz.reserveBase + reserveLignes(wz.draft.budget)); }
+// Refaire un mois déjà clôturé : on reprend la réserve et les factures payées enregistrées pour ce mois
+// (sinon le champ repartirait de l'estimation et ta correction semblerait perdue).
+function reserveReprise() {
+  if (wz._resFor === wz.month) return;
+  wz._resFor = wz.month;
+  const h = state.historique && state.historique[wz.month];
+  if (h && h.reserve != null) {
+    wz.payments = (h.facturesPayees || []).map((p) => Object.assign({}, p));
+    wz.reserveManual = round2((Number(h.reserve) || 0) + payes());
+  } else if (wz._repris) { wz.payments = []; wz.reserveManual = null; }
+  wz._repris = !!(h && h.reserve != null);
+}
+function reserveBrute() {
+  reserveReprise();
+  wz.reserveBase = reserveDepart();
+  return wz.reserveManual != null ? wz.reserveManual : round2(wz.reserveBase + reserveLignes(wz.draft.budget));
+}
 function reserveAuto() { if (!wz) return; wz.draft.reserve = round2(Math.max(0, reserveBrute() - payes())); }
 function reserveVisible() { reserveBrute(); return wz.reserveBase > 0 || reserveLignes(wz.draft.budget) > 0; }
 const reserveNoms = () => (wz.draft.budget.fixes || []).filter((l) => l.reserve).map((l) => l.nom);
