@@ -55,7 +55,7 @@ function tabPatrimoine() {
   const at = (s) => s[s.length - 1].valeur;
   const now = patrimoineTotal(), mensuel = ep.v;
   const vActu = at(band.median), v3 = at(band.pessimiste), v10 = at(band.optimiste);
-  const cashShare = totalActifs() > 0 ? totalCash() / totalActifs() : 0;
+  const cashShare = totalActifs() - totalReserve() > 0 ? cashDisponible() / (totalActifs() - totalReserve()) : 0; // la réserve factures n'est pas « de l'argent qui dort »
   const scen = (cls, titre, sous, v) => `<div class="scen ${cls}"><span class="dot"></span>
       <div class="scen-txt"><div class="scen-t">${titre}</div><div class="r-sub">${sous}</div></div>
       <div class="scen-v">${money(v)}</div></div>`;

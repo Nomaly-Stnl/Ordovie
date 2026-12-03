@@ -232,7 +232,7 @@ function pageRevenus() {
 function pageFixes() {
   return `${typeof liensHtml === "function" ? liensHtml() : ""}<div class="card">${budgetLines("fixes")}
     <p class="muted small">Loyer, assurances, impôts… Inchangé ? « Suivant ». Total <strong id="lv-fix"></strong></p>
-    <button class="link-btn" data-act="res-pick">${ic("calendar", 14)} Montants mis de côté pour des factures…</button></div>
+    <button class="res-link" data-act="res-pick">${ic("calendar", 15)}<span>Montants mis de côté pour des factures${(wz.draft.budget.fixes || []).some((l) => l.reserve) ? ` <span class="r-sub">· ${(wz.draft.budget.fixes || []).filter((l) => l.reserve).length} choisi(s)</span>` : ""}</span><span class="chev">›</span></button></div>
     ${typeof reservePickHtml === "function" ? reservePickHtml() : ""}
     ${typeof reserveFieldHtml === "function" ? reserveFieldHtml("fixes") : ""}
     ${budgetAdder("fixes", "Nouvelle charge fixe")}`;

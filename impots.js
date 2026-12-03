@@ -87,7 +87,7 @@ function taxDeclaration() {
       <div class="row"><div class="r-name">3e pilier versé en ${year}</div><div class="r-val">${fmtCHF(v3a)}<div class="r-sub">plafond ${fmtCHF(p.plafond3aAvec2P)} · économie ≈ ${fmtCHF(eco)}</div></div></div>
       ${v3a < p.plafond3aAvec2P ? `<div class="row"><div class="r-name">Encore possible avant le 31.12</div><div class="r-val gold">${fmtCHF(p.plafond3aAvec2P - v3a)}<div class="r-sub">≈ ${fmtCHF((p.plafond3aAvec2P - v3a) * (Number(p.tauxMarginal) || 0))} d'impôt en moins</div></div></div>` : ""}
       ${interets ? `<div class="row"><div class="r-name">Intérêts de dettes (estimés)</div><div class="r-val">${fmtCHF(interets)}<div class="r-sub">par an</div></div></div>` : ""}
-      <div class="row"><div class="r-name">Fortune nette ${dec ? "au 31.12." + year : "actuelle"}</div><div class="r-val">${fmtCHF(dec ? historyTotal(dec) : patrimoineTotal())}<div class="r-sub">${dec ? "clôture de décembre" : "clôture de décembre pas encore faite"}</div></div></div>
+      <div class="row"><div class="r-name">Fortune nette ${dec ? "au 31.12." + year : "actuelle"}</div><div class="r-val">${fmtCHF(dec ? historyTotal(dec) + (Number(dec.reserve) || 0) : patrimoineTotal() + totalReserve())}<div class="r-sub">${dec ? "clôture de décembre" : "clôture de décembre pas encore faite"}${(dec ? Number(dec.reserve) : totalReserve()) ? " · réserve factures incluse (c'est sur tes comptes)" : ""}</div></div></div>
     </div>
     <p class="muted small">Économie estimée avec ton taux marginal (${Math.round((p.tauxMarginal || 0) * 100)} %, Paramètres). Le 3a de ton/ta conjoint·e se déduit en plus, avec son propre plafond.</p>
 

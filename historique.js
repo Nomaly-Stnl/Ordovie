@@ -3,7 +3,7 @@
 
 const HISTO_FIELDS = [
   ["cash", "Liquidités"], ["pilier3a", "3e pilier"], ["etf", "ETF / actions"], ["crypto", "Crypto"],
-  ["physique", "Actifs physiques"], ["dettes", "Dettes"], ["revenus", "Revenus du mois"], ["depenses", "Dépenses du mois"],
+  ["physique", "Actifs physiques"], ["dettes", "Dettes"], ["reserve", "Réservé aux factures"], ["revenus", "Revenus du mois"], ["depenses", "Dépenses du mois"],
 ];
 
 function renderHistorique() {
@@ -47,7 +47,10 @@ const isHisto = () => typeof current === "string" && (current === "historique" |
 $("#screen").addEventListener("change", (e) => {
   if (!isHisto()) return;
   const t = e.target;
-  if (t.dataset.hf) { const [k, f] = t.dataset.hf.split("|"); state.historique[k][f] = parseNum(t.value); }
+  if (t.dataset.hf) {
+    const [k, f] = t.dataset.hf.split("|"); state.historique[k][f] = parseNum(t.value);
+    if (f === "reserve" && k === lastHistoryMonth()) state.reserve = parseNum(t.value); // la réserve actuelle suit la dernière clôture
+  }
   else if (t.dataset.hp) { const [k, id] = t.dataset.hp.split("|"); state.historique[k].projets[id] = parseNum(t.value); }
   else return;
   saveData();

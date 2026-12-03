@@ -115,9 +115,18 @@ function ligneLieeHtml(r, i, extra) {
    Tu peux aussi corriger le chiffre à la main (ex. première mise en place, écart constaté). */
 function reserveLignes(budget) { return (budget.fixes || []).filter((l) => l.reserve).reduce((s, l) => s + (Number(l.montant) || 0), 0); }
 const payes = () => (wz.payments || []).reduce((s, p) => s + (Number(p.montant) || 0), 0);
-function reserveBrute() { return wz.reserveManual != null ? wz.reserveManual : round2(wz.reserveBase + reserveLignes(wz.draft.budget)); }
+// Réserve de départ : celle de la clôture précédant le mois clôturé. Si on refait un mois déjà clôturé,
+// on ne repart donc pas de sa propre réserve (qui contient déjà ce mois) : pas de double ajout.
+function reserveDepart() {
+  const ks = Object.keys(state.historique || {}).sort(), last = ks[ks.length - 1];
+  if (!last || wz.month > last) return Math.max(0, Number(state.reserve) || 0);
+  const prev = ks.filter((k) => k < wz.month).pop();
+  return prev && state.historique[prev].reserve != null ? Math.max(0, Number(state.historique[prev].reserve) || 0) : 0;
+}
+function reserveBrute() { wz.reserveBase = reserveDepart(); return wz.reserveManual != null ? wz.reserveManual : round2(wz.reserveBase + reserveLignes(wz.draft.budget)); }
 function reserveAuto() { if (!wz) return; wz.draft.reserve = round2(Math.max(0, reserveBrute() - payes())); }
 function reserveVisible(where) {
+  reserveBrute();
   const lines = reserveLignes(wz.draft.budget);
   return where === "comptes" ? (wz.reserveBase > 0 || lines > 0) : (lines > 0 && !(wz.reserveBase > 0)); // charges fixes : 1re mise en place
 }
@@ -131,6 +140,7 @@ function reservePickHtml() {
 }
 function reserveFieldHtml(where) {
   if (!reserveVisible(where)) return "";
+  reserveBrute(); // met à jour wz.reserveBase selon le mois choisi
   const cash = onDraft(() => totalCash()), v = Number(wz.draft.reserve) || 0, lines = reserveLignes(wz.draft.budget);
   const over = round2(payes() - reserveBrute()); // facture plus chère que la réserve : l'écart vient de ton épargne
   const noms = (wz.draft.budget.fixes || []).filter((l) => l.reserve).map((l) => l.nom);

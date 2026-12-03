@@ -2,7 +2,7 @@
 // Le moteur de calcul vient de finance-core.js (copie conforme de Gestion Finances v20).
 "use strict";
 
-const APP_VERSION = "0.39.1"; // garder aligné avec VERSION dans sw.js
+const APP_VERSION = "0.39.2"; // garder aligné avec VERSION dans sw.js
 const SETTINGS_KEY = "ordovie_settings_v1";
 const DATA_KEY = "ordovie_finances_v1";
 
@@ -212,9 +212,10 @@ function renderFinances() {
     return;
   }
   const actifs = totalActifs();
+  const base = actifs - totalReserve(); // répartition et cibles : sans l'argent réservé aux factures (déjà dû)
   const cib = (state.params && state.params.cibles) || {};
   const rows = [
-    { n: "Liquidités", v: totalCash(), c: cib.cash },
+    { n: totalReserve() ? "Liquidités (hors réserve)" : "Liquidités", v: cashDisponible(), c: cib.cash },
     { n: "3e pilier", v: total3a(), c: cib.pilier3a },
     { n: "ETF / actions", v: totalETF(), c: cib.etf },
     { n: "Crypto", v: totalCrypto(), c: cib.crypto },
@@ -234,8 +235,8 @@ function renderFinances() {
     <div class="list">
       ${rows.map((r) => `
         <div class="row">
-          <div><div class="r-name">${esc(r.n)}</div><div class="bar"><span style="width:${actifs > 0 ? Math.min(100, Math.max(0, r.v / actifs * 100)) : 0}%"></span>${typeof r.c === "number" ? `<i class="target" style="left:${Math.min(100, Math.max(0, r.c * 100))}%"></i>` : ""}</div></div>
-          <div class="r-val">${money(r.v)}<div class="r-sub">${pct(r.v, actifs)}${typeof r.c === "number" ? " · cible " + Math.round(r.c * 100) + " %" : ""}</div></div>
+          <div><div class="r-name">${esc(r.n)}</div><div class="bar"><span style="width:${base > 0 ? Math.min(100, Math.max(0, r.v / base * 100)) : 0}%"></span>${typeof r.c === "number" ? `<i class="target" style="left:${Math.min(100, Math.max(0, r.c * 100))}%"></i>` : ""}</div></div>
+          <div class="r-val">${money(r.v)}<div class="r-sub">${pct(r.v, base)}${typeof r.c === "number" ? " · cible " + Math.round(r.c * 100) + " %" : ""}</div></div>
         </div>`).join("")}
       ${dettes ? `<div class="row"><div class="r-name">Dettes</div><div class="r-val neg">−${money(dettes)}</div></div>` : ""}
     </div>

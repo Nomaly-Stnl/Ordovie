@@ -139,6 +139,7 @@ function totalDettes(){ return sum((state.dettes||[]).map(d=>d.solde)); }
 // Ordovie : argent mis de côté pour des factures à venir (impôts, assurances…). Il est sur les comptes,
 // mais déjà dû : on l'exclut du patrimoine net (sinon hausse « trop belle » puis chute au paiement).
 function totalReserve(){ return Math.max(0, Number(state.reserve)||0); }
+function cashDisponible(){ return Math.max(0, totalCash()-totalReserve()); } // liquidités qui sont vraiment à toi
 function patrimoineTotal(){ return totalActifs()-totalDettes()-totalReserve(); }
 function detteInteretAnnuel(d){ return (Number(d.solde)||0) * (Number(d.taux)||0); }
 function detteInteretMensuel(d){ return detteInteretAnnuel(d)/12; }
@@ -230,7 +231,7 @@ function purgeProjectFromHistory(pid){
 
 /* ---------- objectifs ---------- */
 function fondsUrgenceCible(){ return state.params.moisFondsUrgence * budgetFixesTotal(); }
-function fondsUrgenceActuel(){ return Math.max(0, totalCash()-totalReserve()); }
+function fondsUrgenceActuel(){ return cashDisponible(); }
 function fondsUrgenceProgress(){ const c=fondsUrgenceCible(); return c>0?Math.min(fondsUrgenceActuel()/c,1):0; }
 
 // Solde 3a au 1er janvier de l'année fiscale : clôture "<année-1>-12" de l'historique si elle existe,
@@ -279,8 +280,8 @@ function chomageMensuel(){ return Math.min(budgetRevenusTotal()*state.chomage.ta
 function chomageEcart(){ return chomageMensuel()-budgetRevenusTotal(); }
 function chomageResteVivreActuel(){ return budgetRevenusTotal()-budgetDepensesTotal(); }
 function chomageResteVivreChomage(){ return chomageMensuel()-budgetDepensesTotal(); }
-function chomageMoisSurvieSansRevenu(){ const c=budgetDepensesTotal(); return c>0?totalCash()/c:0; }
-function chomageMoisSurvieAvecChomage(){ const r=chomageResteVivreChomage(); if(r>=0) return Infinity; return totalCash()/(-r); }
+function chomageMoisSurvieSansRevenu(){ const c=budgetDepensesTotal(); return c>0?cashDisponible()/c:0; }
+function chomageMoisSurvieAvecChomage(){ const r=chomageResteVivreChomage(); if(r>=0) return Infinity; return cashDisponible()/(-r); }
 
 /* ---------- projections ---------- */
 function tauxPondere(){
@@ -288,9 +289,10 @@ function tauxPondere(){
   // le patrimoine déjà en poche croît selon ce qu'il est vraiment aujourd'hui (ex: cash qui dort à 0,5%),
   // pas selon la stratégie appliquée aux futurs versements. Le physique n'a pas de rendement attendu (0%).
   const rd = state.params.rendements;
-  const actifs = totalActifs();
+  // Ordovie : la réserve pour factures n'est pas à toi (exclue du patrimoine) : elle ne compte pas dans la pondération.
+  const actifs = totalActifs()-totalReserve();
   if(actifs<=0) return 0;
-  return (totalCash()*rd.cash + total3a()*rd.pilier3a + totalETF()*rd.etf + totalCrypto()*rd.crypto) / actifs;
+  return (cashDisponible()*rd.cash + total3a()*rd.pilier3a + totalETF()*rd.etf + totalCrypto()*rd.crypto) / actifs;
 }
 function tauxPondereNetDeFrais(){ return tauxPondere()-fraisMoyenPondere(); }
 function fvCompound(rate, years, annualContribution, presentValue){
