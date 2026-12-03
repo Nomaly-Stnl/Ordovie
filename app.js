@@ -2,7 +2,7 @@
 // Le moteur de calcul vient de finance-core.js (copie conforme de Gestion Finances v20).
 "use strict";
 
-const APP_VERSION = "0.39.2"; // garder aligné avec VERSION dans sw.js
+const APP_VERSION = "0.40.0"; // garder aligné avec VERSION dans sw.js
 const SETTINGS_KEY = "ordovie_settings_v1";
 const DATA_KEY = "ordovie_finances_v1";
 
@@ -16,9 +16,16 @@ let settings = readJSON(SETTINGS_KEY) || {};
 function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
 
 // `state` est déclaré dans finance-core.js (moteur v20).
+// Cibles d'allocation sans le 3e pilier (anciennes données : la part 3a est répartie au prorata sur le reste).
+function ciblesPilotables() {
+  const c = (state && state.params && state.params.cibles) || {}, keys = ["cash", "etf", "crypto", "physique"];
+  const tot = keys.reduce((s, k) => s + (Number(c[k]) || 0), 0);
+  return Object.fromEntries(keys.map((k) => [k, tot > 0 ? (Number(c[k]) || 0) / tot : 0]));
+}
 function loadData() {
   const raw = readJSON(DATA_KEY);
   state = raw ? mergeDefaults(raw) : null;
+
 }
 function saveData() {
   state.meta.lastSaved = new Date().toISOString();
@@ -201,7 +208,7 @@ function renderFinances() {
       <p class="muted small">Tu as déjà une sauvegarde Ordovie ? Paramètres (roue) → Restaurer / importer.</p></div>`;
     return;
   }
-  setBottomBar('<button class="btn btn-side" id="btn-gerer">Paramètres</button><button class="btn primary btn-main" id="btn-close-month">Clôturer le mois</button>');
+  setBottomBar('<button class="btn btn-side" id="btn-gerer">Réglages</button><button class="btn primary btn-main" id="btn-close-month">Clôturer le mois</button>');
   if (!Object.keys(state.historique || {}).length && !patrimoineTotal()) {
     $("#screen").innerHTML = `
       <div class="card"><div class="c-title">Ta première clôture</div>
@@ -212,11 +219,11 @@ function renderFinances() {
     return;
   }
   const actifs = totalActifs();
-  const base = actifs - totalReserve(); // répartition et cibles : sans l'argent réservé aux factures (déjà dû)
-  const cib = (state.params && state.params.cibles) || {};
+  // Répartition = ce que tu pilotes : sans l'argent réservé aux factures (déjà dû) ni le 3e pilier (bloqué jusqu'à la retraite).
+  const base = actifs - totalReserve() - total3a();
+  const cib = ciblesPilotables();
   const rows = [
     { n: totalReserve() ? "Liquidités (hors réserve)" : "Liquidités", v: cashDisponible(), c: cib.cash },
-    { n: "3e pilier", v: total3a(), c: cib.pilier3a },
     { n: "ETF / actions", v: totalETF(), c: cib.etf },
     { n: "Crypto", v: totalCrypto(), c: cib.crypto },
     { n: "Actifs physiques", v: totalPhysique(), c: cib.physique },
@@ -251,6 +258,7 @@ function renderFinances() {
     <div class="section-title">Évolution du patrimoine net <span class="legend">12 derniers mois</span></div>
     <div class="card chart-card">${historyChart()}
       <button class="link-btn" data-goto="historique">Voir tout l'historique →</button></div>
+    ${typeof pilier3aCard === "function" ? pilier3aCard() : ""}
     ${objectifsSection()}
     ${projetsSection()}`;
 }
@@ -350,7 +358,7 @@ async function renderSettings() {
         <button class="btn primary" id="save-key">Enregistrer</button>
         ${hasKey ? '<button class="btn" id="clear-key">Effacer</button>' : ""}
       </div>
-      ${hasKey && settings.advanced ? `<label class="field">Modèle utilisé</label>
+      ${hasKey ? `<label class="field">Modèle utilisé</label>
       <div class="model-line"><strong>${esc(typeof aiModel === "function" ? aiModel() : "")}</strong>
         <button class="btn sm" id="btn-test-ai">Tester la connexion</button></div>
       <div id="ai-models"></div>` : ""}
@@ -363,11 +371,6 @@ async function renderSettings() {
       Protège contre un nettoyage automatique du navigateur. Seule une sauvegarde gardée hors du téléphone protège contre la perte du téléphone.</p>
       ${persisted ? "" : '<button class="btn" id="persist">Activer</button>'}
       <p class="muted small" id="storage-size">Calcul de la taille des documents…</p>
-    </div>
-
-    <div class="card">
-      <label class="tax-chk"><input type="checkbox" id="adv-toggle" ${settings.advanced ? "checked" : ""}>
-        <span><strong>Options avancées</strong><span class="r-sub">Choix du modèle d'IA, test de connexion, export JSON non chiffré. Inutile au quotidien.</span></span></label>
     </div>
 
     <div class="card danger-zone">
@@ -394,7 +397,7 @@ function importFile(file) {
 // Validation + confirmation communes (JSON v20, JSON Ordovie ou sauvegarde chiffrée déjà déchiffrée).
 function applyImported(parsed, adminData) {
   if (!parsed || typeof parsed !== "object" || !parsed.comptes || !parsed.params) {
-    alert("Ce fichier ne ressemble pas à des données Gestion Finances / Ordovie."); return false;
+    alert("Ce fichier ne ressemble pas à une sauvegarde Ordovie."); return false;
   }
   let candidate;
   try { candidate = mergeDefaults(parsed); } catch (e) { alert("Import impossible : " + e.message); return false; }
@@ -512,7 +515,6 @@ $("#bottombar").addEventListener("click", (e) => {
 });
 $("#screen").addEventListener("change", (e) => {
   if (e.target.dataset && e.target.dataset.profil) { settings.profil = settings.profil || {}; settings.profil[e.target.dataset.profil] = e.target.value.trim(); saveSettings(); return; }
-  if (e.target.id === "adv-toggle") { settings.advanced = e.target.checked; saveSettings(); renderSettings(); return; }
   if (e.target.id === "ai-model") { settings.aiModel = e.target.value; saveSettings(); go("settings"); alert("Modèle enregistré : " + e.target.value); return; }
   if (e.target.id === "file-import" && e.target.files[0]) { importFile(e.target.files[0]); e.target.value = ""; }
 });

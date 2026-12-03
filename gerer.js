@@ -3,7 +3,7 @@
 // Enregistrement dès qu'un champ est quitté.
 "use strict";
 
-const PCT_KEYS = { cash: "Liquidités", pilier3a: "3e pilier", etf: "ETF / actions", crypto: "Crypto", physique: "Actifs physiques" };
+const PCT_KEYS = { cash: "Liquidités", etf: "ETF / actions", crypto: "Crypto", physique: "Actifs physiques" }; // 3e pilier : hors allocation (bloqué)
 
 function edNum(path, v, opts) {
   opts = opts || {};
@@ -23,7 +23,7 @@ const row = (label, input, unit) => `<div class="edit-row"><span class="name">${
 
 function renderGerer() {
   if (!state) { go("finances"); return; }
-  setTitle("Paramètres financiers"); setBottomBar("");
+  setTitle("Réglages financiers"); setBottomBar("");
   const p = state.params;
   $("#screen").innerHTML = `<button class="link-btn back" data-goto="finances">← Finances</button>
     ${pctGroup(p.cibles, "params.cibles", PCT_KEYS, "Cibles d'allocation", true)}

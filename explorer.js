@@ -42,7 +42,7 @@ function renderExplorerTab() {
         <button class="seg-btn ${exType === "action" ? "on" : ""}" data-extype="action">Actions</button>
         <button class="seg-btn ${exType === "all" ? "on" : ""}" data-extype="all">Tous</button>
       </div>
-      <label class="chk"><input type="checkbox" id="ex-free" ${exFree ? "checked" : ""}> seulement 0 % frais Neon</label>
+      <label class="chk"><input type="checkbox" id="ex-free" ${exFree ? "checked" : ""}> sans frais de courtage chez Neon</label>
       ${ctx ? `<p class="small gold">${esc(ctx)}</p>` : ""}
     </div>
     <div class="section-title">${list.length} résultat(s) ${exSector || exRegion ? "· triés par exposition" : ""}</div>
@@ -58,7 +58,7 @@ function renderExplorerTab() {
         <div class="r-sub">Secteurs : ${esc(topShares(i.sectors, SEC_LABELS, 3))}</div>
       </div>`;
     }).join("") || '<div class="card"><p class="muted">Aucun titre pour ces critères.</p></div>'}
-    <p class="muted small">Base Neon Invest (269 actions, 105 ETF). « Estimé » : composition déduite du thème de l'ETF, pas d'une liste officielle. Vérifie toujours la fiche du produit avant d'acheter.</p>`;
+    <p class="muted small">Catalogue du courtier Neon Invest (269 actions, 105 ETF) : la plupart se trouvent aussi chez les autres courtiers suisses. « Estimé » : composition déduite du thème de l'ETF, pas d'une liste officielle. Vérifie toujours la fiche du produit avant d'acheter.</p>`;
 }
 
 const onEx = () => current === "analyses" && anaTab === "explorer";

@@ -232,9 +232,8 @@ function pageRevenus() {
 function pageFixes() {
   return `${typeof liensHtml === "function" ? liensHtml() : ""}<div class="card">${budgetLines("fixes")}
     <p class="muted small">Loyer, assurances, impôts… Inchangé ? « Suivant ». Total <strong id="lv-fix"></strong></p>
-    <button class="res-link" data-act="res-pick">${ic("calendar", 15)}<span>Montants mis de côté pour des factures${(wz.draft.budget.fixes || []).some((l) => l.reserve) ? ` <span class="r-sub">· ${(wz.draft.budget.fixes || []).filter((l) => l.reserve).length} choisi(s)</span>` : ""}</span><span class="chev">›</span></button></div>
+    <button class="res-link" data-act="res-pick">${ic("calendar", 15)}<span>Mis de côté pour des factures${(wz.draft.budget.fixes || []).some((l) => l.reserve) ? ` <span class="r-sub">· ${(wz.draft.budget.fixes || []).filter((l) => l.reserve).length} ligne(s)${(wz.payments || []).length ? " · " + wz.payments.length + " facture(s) payée(s)" : " · facture payée ?"}</span>` : ""}</span><span class="chev">›</span></button></div>
     ${typeof reservePickHtml === "function" ? reservePickHtml() : ""}
-    ${typeof reserveFieldHtml === "function" ? reserveFieldHtml("fixes") : ""}
     ${budgetAdder("fixes", "Nouvelle charge fixe")}`;
 }
 function pageVariables() {
@@ -358,6 +357,7 @@ function handleAct(t) {
   if (r === false) return;
   if (r) { renderCloture(); return; }
   if (a === "res-pick") { wz.ui = { resPick: !wz.ui.resPick }; }
+  else if (a === "pay-new" || a === "pay-add" || a === "pay-cancel") { return; } // géré par liens.js
   else if (a === "new-compte") { wz.ui = { newCompte: true }; }
   else if (a === "cat-cash" || a === "cat-3a") { wz.ui.newCompteCat = a === "cat-3a" ? "3a" : "Cash";
     const keepNom = newVal("nom"), keepSolde = newVal("solde"); renderCloture();

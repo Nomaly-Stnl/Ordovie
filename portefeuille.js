@@ -36,7 +36,7 @@ function distBars(actual, target, labels) {
 }
 function searchBox(id) {
   return `<input type="text" class="big-input" id="${id}" placeholder="Nom, ticker ou ISIN" autocomplete="off">
-    <label class="chk"><input type="checkbox" id="pf-free" ${pfOnlyFree ? "checked" : ""}> seulement 0 % frais Neon</label>
+    <label class="chk"><input type="checkbox" id="pf-free" ${pfOnlyFree ? "checked" : ""}> sans frais de courtage chez Neon</label>
     <div class="results" id="${id}-res"></div>`;
 }
 

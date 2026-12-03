@@ -11,12 +11,6 @@ function fiCible() { return 25 * 12 * budgetDepensesTotal(); }
 /* ---------- section de la page Finances (lecture) ---------- */
 function objectifsSection() {
   const fuC = fondsUrgenceCible(), fuA = fondsUrgenceActuel(), fuP = fondsUrgenceProgress();
-  const p3C = state.params.plafond3aAvec2P, p3V = pilier3aVerseCetteAnnee(), p3P = pilier3aProgress();
-  const info = pilier3aSoldeDebutAnneeInfo();
-  const src = info.source === "cloture" ? "depuis la clôture de déc. " + (info.year - 1)
-    : info.source === "manuel" ? "depuis le solde saisi au 1er janvier"
-    : info.source === "premier" ? "depuis la clôture de " + monthLabel(info.key) + " (versements de ce mois non comptés)"
-    : "solde au 1er janvier inconnu (Paramètres)";
   const persos = (state.objectifs || []).map((o) => {
     const fi = o.id === "fi";
     // FI (règle des 4 %) : capital visé = 25 × dépenses annuelles du budget, recalculé automatiquement.
@@ -34,13 +28,27 @@ function objectifsSection() {
         ${progBar(fuP, fuP >= 1 ? "ok" : "")}
         <div class="r-sub">${money(fuA)} de liquidités / ${money(fuC)} (${esc(String(state.params.moisFondsUrgence))} mois de charges fixes)</div>
       </div>
-      <div class="obj">
-        <div class="li-head"><span>3e pilier ${esc(String(state.params.anneeFiscale))}</span><span class="r-sub">${objPct(p3P)}</span></div>
-        ${progBar(p3P, p3P >= 1 ? "ok" : "")}
-        <div class="r-sub">${money(p3V)} versés / ${money(p3C)} · ${esc(src)}</div>
-        ${p3V < p3C ? `<div class="r-sub">Reste ${money(p3C - p3V)} à verser · économie d'impôt ≈ ${money(p3V * (Number(state.params.tauxMarginal) || 0))}</div>` : ""}
-      </div>
       ${persos}
+    </div>`;
+}
+
+/* ---------- 3e pilier : carte à part (bloqué jusqu'à la retraite : hors répartition) ---------- */
+function pilier3aCard() {
+  const p3C = state.params.plafond3aAvec2P, p3V = pilier3aVerseCetteAnnee(), p3P = pilier3aProgress();
+  const info = pilier3aSoldeDebutAnneeInfo();
+  const src = info.source === "cloture" ? "depuis la clôture de déc. " + (info.year - 1)
+    : info.source === "manuel" ? "depuis le solde saisi au 1er janvier"
+    : info.source === "premier" ? "depuis la clôture de " + monthLabel(info.key) + " (versements de ce mois non comptés)"
+    : "solde au 1er janvier inconnu (Finances → Réglages)";
+  return `<div class="section-title">3e pilier <span class="legend">bloqué jusqu'à la retraite</span></div>
+    <div class="card">
+      <div class="li-head"><span>Solde</span><strong>${money(total3a())}</strong></div>
+      <div class="obj" style="margin-top:8px;">
+        <div class="li-head"><span>Versé en ${esc(String(state.params.anneeFiscale))}</span><span class="r-sub">${objPct(p3P)}</span></div>
+        ${progBar(p3P, p3P >= 1 ? "ok" : "")}
+        <div class="r-sub">${money(p3V)} / plafond ${money(p3C)} · ${esc(src)}</div>
+        ${p3V < p3C ? `<div class="r-sub">Encore ${money(p3C - p3V)} possible avant le 31.12 · économie d'impôt actuelle ≈ ${money(p3V * (Number(state.params.tauxMarginal) || 0))}</div>` : `<div class="r-sub pos">Plafond atteint · économie d'impôt ≈ ${money(p3V * (Number(state.params.tauxMarginal) || 0))}</div>`}
+      </div>
     </div>`;
 }
 

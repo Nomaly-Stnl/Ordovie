@@ -192,8 +192,7 @@ function securityCards() {
     : `<div class="btn-row">${state ? '<button class="btn primary" data-sec="backup">Créer une sauvegarde</button>' : ""}
         <button class="btn" id="btn-import">Restaurer / importer</button></div>
       <input type="file" id="file-import" hidden>
-      ${settings.advanced ? `<p class="muted small">« Restaurer / importer » accepte une sauvegarde .ordovie ou un JSON de Gestion Finances v20.
-      ${state ? '<button class="link-btn" id="btn-export">Exporter en JSON non chiffré (pour la v20)</button>' : ""}</p>` : ""}`}
+      ${state ? '<p class="muted small"><button class="link-btn" id="btn-export">Exporter les finances en JSON non chiffré</button> · lisible par n\'importe qui : à n\'utiliser que pour un tableur.</p>' : ""}`}
     <p class="muted small" id="sec-msg"></p>
   </div>`;
   return lockCard + backupCard;

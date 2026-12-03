@@ -422,6 +422,9 @@ function mergeDefaults(parsed){
         : def.pilotageETF.notesPerso,
     }),
   });
+  // Ordovie : le 3e pilier est bloqué jusqu'à la retraite → hors cibles d'allocation. Sa part est répartie au prorata.
+  const cb=merged.params.cibles;
+  if(Number(cb.pilier3a)>0){ const ks=["cash","etf","crypto","physique"], t=ks.reduce((s,k)=>s+(Number(cb[k])||0),0); if(t>0) ks.forEach(k=>{ cb[k]=(Number(cb[k])||0)/t; }); cb.pilier3a=0; }
   return merged;
 }
 function computeDefaultMonthlyBudget(budgetObj){

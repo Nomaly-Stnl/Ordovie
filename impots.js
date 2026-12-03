@@ -22,7 +22,7 @@ function piecesList(year) {
   L.push({ k: "salaire", t: `Certificat de salaire ${year}`, h: "Remis par l'employeur en début d'année. Un par personne et par employeur (conjoint·e compris).", f: findVault("Revenus", year, ["salaire", "lohn"]) });
   L.push({ k: "3a", t: `Attestation 3e pilier ${year}`, h: "Envoyée par ta banque ou ta fondation 3a (ex. VIAC) en janvier. Une par compte 3a.", f: findVault("Prévoyance", year, ["3a", "pilier", "säule"]) });
   (state.comptes || []).filter((c) => c.categorie === "Cash").forEach((c) => L.push({ k: "bq-" + c.id, t: `Relevé fiscal au 31.12 : ${c.nom}`, h: "Solde au 31 décembre et intérêts de l'année (attestation fiscale de la banque).", f: findVault("Banque", year, [String(c.nom).toLowerCase().split(" ").pop()]) }));
-  if (totalETF() > 0) L.push({ k: "titres", t: "Relevé fiscal des titres (ETF / actions)", h: "Demande à ta banque ou à Neon le relevé fiscal annuel : valeur au 31.12 et dividendes, à reporter dans l'état des titres.", f: findVault("Banque", year, ["titre", "fiscal", "neon"]) });
+  if (totalETF() > 0) L.push({ k: "titres", t: "Relevé fiscal des titres (ETF / actions)", h: "Demande à ta banque ou à ton courtier le relevé fiscal annuel : valeur au 31.12 et dividendes, à reporter dans l'état des titres.", f: findVault("Banque", year, ["titre", "fiscal", "neon"]) });
   if (totalCrypto() > 0) L.push({ k: "crypto", t: "Cryptos : quantités et valeur au 31.12", h: "La crypto fait partie de la fortune. Les cours de fin d'année publiés par l'Administration fédérale des contributions servent de référence.", f: null });
   const assur = (admin.contrats || []).filter((c) => /LAMal|LCA|Complémentaire/i.test(c.type || ""));
   L.push({ k: "lamal", t: "Attestation des primes d'assurance maladie", h: assur.length ? "Tes caisses : " + assur.map((c) => c.fournisseur || c.type).join(", ") + "." : "Délivrée par ta caisse maladie (LAMal et complémentaires).", f: findVault("Santé", year, ["attestation fiscale", "attestation de prime", "attestation des primes", "steuerbescheinigung"]) || findVault("Impôts", year, ["prime"]) });
@@ -89,7 +89,7 @@ function taxDeclaration() {
       ${interets ? `<div class="row"><div class="r-name">Intérêts de dettes (estimés)</div><div class="r-val">${fmtCHF(interets)}<div class="r-sub">par an</div></div></div>` : ""}
       <div class="row"><div class="r-name">Fortune nette ${dec ? "au 31.12." + year : "actuelle"}</div><div class="r-val">${fmtCHF(dec ? historyTotal(dec) + (Number(dec.reserve) || 0) : patrimoineTotal() + totalReserve())}<div class="r-sub">${dec ? "clôture de décembre" : "clôture de décembre pas encore faite"}${(dec ? Number(dec.reserve) : totalReserve()) ? " · réserve factures incluse (c'est sur tes comptes)" : ""}</div></div></div>
     </div>
-    <p class="muted small">Économie estimée avec ton taux marginal (${Math.round((p.tauxMarginal || 0) * 100)} %, Paramètres). Le 3a de ton/ta conjoint·e se déduit en plus, avec son propre plafond.</p>
+    <p class="muted small">Économie estimée avec ton taux marginal (${Math.round((p.tauxMarginal || 0) * 100)} %, Finances → Réglages). Le 3a de ton/ta conjoint·e se déduit en plus, avec son propre plafond.</p>
 
     <div class="section-title">Déductions à vérifier</div>
     <div class="card">${DEDUCTIONS.map(([t, h]) => `<details class="art"><summary>${esc(t)}</summary><p>${esc(h)}</p></details>`).join("")}
@@ -167,7 +167,7 @@ function taxSimulation() {
     <div class="section-title">Cette année (${year})</div>
     <div class="card">
       <div class="edit-row"><span class="name">Tes revenus nets<br><span class="r-sub">auto : ${fmtCHF(me.v)} (${esc(me.src)})</span></span>${f("monRevenu", S.monRevenu, Math.round(me.v))}<span class="unit">CHF</span></div>
-      <div class="edit-row"><span class="name">Revenus nets de ta conjointe</span>${f("conjoint", S.conjoint, "0")}<span class="unit">CHF</span></div>
+      <div class="edit-row"><span class="name">Revenus nets de ton/ta conjoint·e</span>${f("conjoint", S.conjoint, "0")}<span class="unit">CHF</span></div>
       ${certificatsSalaire(year).map((c) => `<div class="cert-row"><span class="r-sub">${ic("doc", 14)} ${esc(c.d.nom)}${c.qui ? " · " + esc(c.qui) : ""} : <strong>${fmtCHF(c.v)}</strong> net</span>
         <span><button class="btn sm" data-simset="monRevenu" data-v="${c.v}">Pour moi</button><button class="btn sm" data-simset="conjoint" data-v="${c.v}">Conjoint·e</button></span></div>`).join("")}
       <div class="row"><div class="r-name">Revenus du foyer</div><div class="r-val">${fmtCHF(foyer)}</div></div>
