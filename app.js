@@ -2,7 +2,7 @@
 // Le moteur de calcul vient de finance-core.js (copie conforme de Gestion Finances v20).
 "use strict";
 
-const APP_VERSION = "0.40.0"; // garder aligné avec VERSION dans sw.js
+const APP_VERSION = "0.40.1"; // garder aligné avec VERSION dans sw.js
 const SETTINGS_KEY = "ordovie_settings_v1";
 const DATA_KEY = "ordovie_finances_v1";
 
@@ -238,6 +238,8 @@ function renderFinances() {
       ${totalReserve() ? `<div class="delta muted">Réservé aux factures ${money(totalReserve())}</div>` : ""}
     </div>
 
+    ${typeof budgetCompactHtml === "function" ? budgetCompactHtml() : ""}
+
     <div class="section-title">Répartition <span class="legend"><i class="target-dot"></i> cible</span></div>
     <div class="list">
       ${rows.map((r) => `
@@ -247,18 +249,12 @@ function renderFinances() {
         </div>`).join("")}
       ${dettes ? `<div class="row"><div class="r-name">Dettes</div><div class="r-val neg">−${money(dettes)}</div></div>` : ""}
     </div>
+    ${typeof pilier3aCard === "function" ? pilier3aCard() : ""}
 
-    <div class="section-title">Budget mensuel</div>
-    <div class="list">
-      <div class="row"><div class="r-name">Revenus</div><div class="r-val">${money(budgetRevenusTotal())}</div></div>
-      <div class="row"><div class="r-name">Dépenses</div><div class="r-val">${money(budgetDepensesTotal())}</div></div>
-      <div class="row"><div class="r-name">Surplus</div><div class="r-val ${budgetSurplus() >= 0 ? "pos" : "neg"}">${money(budgetSurplus())}<div class="r-sub">taux d'épargne ${fmtPct(tauxEpargne())}</div></div></div>
-    </div>
 
     <div class="section-title">Évolution du patrimoine net <span class="legend">12 derniers mois</span></div>
     <div class="card chart-card">${historyChart()}
       <button class="link-btn" data-goto="historique">Voir tout l'historique →</button></div>
-    ${typeof pilier3aCard === "function" ? pilier3aCard() : ""}
     ${objectifsSection()}
     ${projetsSection()}`;
 }

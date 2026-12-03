@@ -112,23 +112,25 @@ function tabEvolution() {
 
 /* ---------- onglet Budget : répartition des dépenses par poste ---------- */
 let budMonth = ""; // "" = budget actuel, sinon "AAAA-MM" d'une clôture qui a gardé le détail
-function tabBudget() {
-  const withDetail = historiqueMonthsSorted().filter((k) => state.historique[k].budget).slice(-6).reverse();
-  const h = budMonth && state.historique[budMonth] && state.historique[budMonth].budget;
+// Données de répartition d'un mois : month = "AAAA-MM" (clôture avec détail) ou "" (budget actuel).
+function budgetData(month) {
+  const h = month && state.historique[month] && state.historique[month].budget;
   const src = h ? h : { fixes: (state.budget.fixes || []).map((x) => [x.nom, Number(x.montant) || 0, x.reserve ? 1 : 0]), variables: (state.budget.variables || []).map((x) => [x.nom, Number(x.montant) || 0]), projets: (state.budget.projets || []).map((x) => [x.nom, Number(x.montant) || 0]) };
-  const rev = h ? Number(state.historique[budMonth].revenus) || 0 : budgetRevenusTotal();
+  const rev = h ? Number(state.historique[month].revenus) || 0 : budgetRevenusTotal();
   // Investi : achats − ventes saisis à la clôture du mois choisi (budget actuel = dernière clôture).
-  const hk = h ? budMonth : lastHistoryMonth(), invObj = hk && state.historique[hk] && state.historique[hk].investi;
+  const hk = h ? month : lastHistoryMonth(), invObj = hk && state.historique[hk] && state.historique[hk].investi;
   const inv = invObj ? Number(invObj.total) || 0 : 0;
   const rows = [].concat(src.fixes.map(([n, v, r]) => ({ n, v, k: "fix", r })), src.variables.map(([n, v]) => ({ n, v, k: "var" })), (src.projets || []).map(([n, v]) => ({ n, v, k: "proj" })))
     .filter((r) => r.v > 0).sort((a, b) => b.v - a.v);
   const tot = (k) => rows.filter((r) => r.k === k).reduce((s, r) => s + r.v, 0);
-  const dep = rows.reduce((s, r) => s + r.v, 0), max = rows.length ? rows[0].v : 1, ep = rev - dep - Math.max(0, inv);
+  const dep = rows.reduce((s, r) => s + r.v, 0), ep = rev - dep - Math.max(0, inv);
   const pct = (v) => rev > 0 ? Math.round(v / rev * 100) + " %" : "";
-  const chips = `<div class="chips"><button class="chip ${!budMonth ? "on" : ""}" data-budm="">Budget actuel</button>${withDetail.map((k) => `<button class="chip ${k === budMonth ? "on" : ""}" data-budm="${k}">${esc(monthLabel(k))}</button>`).join("")}</div>`;
-  if (!rows.length) return chips + `<div class="card"><p class="muted">Aucune dépense saisie. Elles se remplissent lors de la clôture du mois (charges fixes et dépenses variables).</p></div>`;
-  return `${chips}
-    <div class="card bud-sum">
+  return { h, rev, hk, invObj, inv, rows, tot, ep, pct };
+}
+// Barre de synthèse + légende (Analyses et Finances).
+function budSumHtml(d, foot) {
+  const { tot, inv, ep, pct } = d;
+  return `<div class="card bud-sum">
       <div class="bud-stack">${[["fix", tot("fix")], ["var", tot("var")], ["proj", tot("proj")], ["inv", Math.max(0, inv)], ["ep", Math.max(0, ep)]].filter(([, v]) => v > 0)
         .map(([k, v]) => `<span class="bs-${k}" style="flex:${v}"></span>`).join("")}</div>
       <div class="bud-legend">
@@ -138,8 +140,24 @@ function tabBudget() {
         ${inv > 0 ? `<span><i class="bs-inv"></i>Investi <strong>${money(inv)}</strong> ${pct(inv)}</span>` : ""}
         <span><i class="bs-ep"></i>${ep >= 0 ? (inv > 0 ? "Épargne en cash" : "Épargne") : "Pris sur tes réserves"} <strong class="${ep >= 0 ? "pos" : "neg"}">${money(ep)}</strong> ${pct(Math.abs(ep))}</span>
       </div>
-      <p class="muted small">Revenus ${h ? "de " + esc(monthLabel(budMonth)) : "du budget"} : ${money(rev)} / mois.${invObj && invObj.detail && invObj.detail.length ? `<br>Investi${h ? "" : " (clôture de " + esc(monthLabel(hk)) + ")"} : ${invObj.detail.map(([n, v]) => esc(n) + " " + money(v)).join(" · ")}` : ""}</p>
-    </div>
+      ${foot || ""}
+    </div>`;
+}
+// Finances : la répartition du dernier mois clôturé, avec un lien vers le détail.
+function budgetCompactHtml() {
+  const last = historiqueMonthsSorted().filter((k) => state.historique[k].budget).pop() || "";
+  const d = budgetData(last);
+  if (!d.rows.length) return "";
+  return `<div class="section-title">Où va mon argent <span class="legend">${last ? esc(monthLabel(last)) : "budget actuel"}</span></div>
+    ${budSumHtml(d, `<p class="muted small">Revenus ${money(d.rev)} · taux d'épargne ${d.rev > 0 ? Math.round((d.rev - d.tot("fix") - d.tot("var") - d.tot("proj")) / d.rev * 100) : 0} % <button class="link-btn" data-gobud="1">Détail par poste →</button></p>`)}`;
+}
+function tabBudget() {
+  const withDetail = historiqueMonthsSorted().filter((k) => state.historique[k].budget).slice(-6).reverse();
+  const d = budgetData(budMonth), { h, rev, hk, invObj, rows, pct } = d, max = rows.length ? rows[0].v : 1;
+  const chips = `<div class="chips"><button class="chip ${!budMonth ? "on" : ""}" data-budm="">Budget actuel</button>${withDetail.map((k) => `<button class="chip ${k === budMonth ? "on" : ""}" data-budm="${k}">${esc(monthLabel(k))}</button>`).join("")}</div>`;
+  if (!rows.length) return chips + `<div class="card"><p class="muted">Aucune dépense saisie. Elles se remplissent lors de la clôture du mois (charges fixes et dépenses variables).</p></div>`;
+  return `${chips}
+    ${budSumHtml(d, `<p class="muted small">Revenus ${h ? "de " + esc(monthLabel(budMonth)) : "du budget"} : ${money(rev)} / mois.${invObj && invObj.detail && invObj.detail.length ? `<br>Investi${h ? "" : " (clôture de " + esc(monthLabel(hk)) + ")"} : ${invObj.detail.map(([n, v]) => esc(n) + " " + money(v)).join(" · ")}` : ""}</p>`)}
     <div class="section-title">Par poste</div>
     <div class="card bud-bars">${rows.map((r) => `<div class="bb-row"><div class="bb-head"><span>${esc(r.n)}${r.r ? ' <span class="tag">réservé</span>' : ""}</span><span><strong>${money(r.v)}</strong> <span class="r-sub">${pct(r.v)}</span></span></div>
       <div class="bb-track"><span class="bs-${r.k}" style="width:${Math.max(2, r.v / max * 100)}%"></span></div></div>`).join("")}</div>
@@ -155,4 +173,10 @@ $("#screen").addEventListener("click", (e) => {
   if (t.dataset.budm !== undefined) budMonth = t.dataset.budm;
   else if (t.dataset.anatab) anaTab = t.dataset.anatab; else projYears = Number(t.dataset.proj);
   renderAnalyses();
+});
+
+// Finances → « Détail par poste » : ouvre Analyses sur l'onglet budget, au mois affiché.
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-gobud]")) return;
+  anaTab = "budget"; budMonth = historiqueMonthsSorted().filter((k) => state.historique[k].budget).pop() || ""; go("analyses");
 });
