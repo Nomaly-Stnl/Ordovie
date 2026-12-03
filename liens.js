@@ -139,26 +139,29 @@ function reserveFieldHtml(where) {
   </div>`;
 }
 
-// Étape Charges fixes : le bandeau ouvre le choix des montants mis de côté et la saisie des factures payées.
-function reservePickHtml() {
-  const has = reserveNoms().length;
-  const pays = (wz.payments || []).map((p, k) => `<div class="pay-row"><span>${esc(p.nom)}</span><span><strong>−${fmtCHF(p.montant)}</strong> <button class="link-btn" data-payrm="${k}">×</button></span></div>`).join("");
-  const over = round2(payes() - reserveBrute());
-  const payBlock = has ? `<div class="res-sub">Factures payées ce mois depuis la réserve</div>${pays}
+// Étape Charges fixes, petite boîte toujours visible : montant réservé + « Facture payée ».
+function reservePayHtml() {
+  if (!reserveVisible()) return "";
+  const noms = reserveNoms(), over = round2(payes() - reserveBrute());
+  return `<div class="card reserve-card">
+    <div class="li-head"><span class="c-title">Dont réservé aux factures</span><strong>${fmtCHF(Number(wz.draft.reserve) || 0)}</strong></div>
+    ${(wz.payments || []).map((p, k) => `<div class="pay-row"><span>${esc(p.nom)}</span><span><strong>−${fmtCHF(p.montant)}</strong> <button class="link-btn" data-payrm="${k}">×</button></span></div>`).join("")}
     ${over > 0 ? `<p class="small gold">Plus que la réserve : ${fmtCHF(over)} pris sur ton épargne.</p>` : ""}
     ${wz.ui.payNew ? `<div class="pay-form">
-        <select class="sm-input" id="pay-nom">${reserveNoms().concat(["Autre facture"]).map((n) => `<option>${esc(n)}</option>`).join("")}</select>
+        <select class="sm-input" id="pay-nom">${noms.concat(["Autre facture"]).map((n) => `<option>${esc(n)}</option>`).join("")}</select>
         <input type="text" inputmode="decimal" class="sm-input" id="pay-mt" placeholder="Montant payé (CHF)">
         <div class="btn-row"><button class="btn primary sm" data-act="pay-add">Ajouter</button><button class="btn sm" data-act="pay-cancel">Annuler</button></div></div>`
-      : `<button class="btn sm" data-act="pay-new">+ Facture payée</button>`}
-    <p class="muted small">Ne la saisis pas en dépense : elle est déjà comptée chaque mois.</p>` : "";
-  if (!wz.ui.resPick) return pays || wz.ui.payNew ? `<div class="card res-pick">${payBlock}</div>` : "";
+      : `<button class="btn sm" data-act="pay-new">+ Facture payée ce mois</button>`}
+  </div>`;
+}
+// Le bandeau ouvre seulement le choix des lignes mises de côté (et, la 1re fois, le montant déjà mis de côté).
+function reservePickHtml() {
+  if (!wz.ui.resPick) return "";
+  const first = reserveNoms().length && !(Number(state.reserve) > 0) && !Object.values(state.historique || {}).some((h) => h.reserve);
   return `<div class="card res-pick">
-    <div class="res-sub" style="margin-top:0;">Montants mis de côté pour des factures</div>
     ${(wz.draft.budget.fixes || []).map((l, i) => `<label class="tax-chk"><input type="checkbox" data-resv="${i}" ${l.reserve ? "checked" : ""}><span>${esc(l.nom)} <span class="r-sub">${fmtCHF(Number(l.montant) || 0)}</span></span></label>`).join("")}
-    ${has && !(Number(state.reserve) > 0) && !Object.values(state.historique || {}).some((h) => h.reserve) ? `<label class="field">Déjà mis de côté aujourd'hui (ce mois compris)</label>
+    ${first ? `<label class="field">Déjà mis de côté aujourd'hui (ce mois compris)</label>
       <input type="text" inputmode="decimal" class="mid-input" data-wz="reserve" value="${esc(Number(wz.draft.reserve) || 0)}">` : ""}
-    ${payBlock}
     <button class="btn full" data-act="res-pick">Fermer</button></div>`;
 }
 

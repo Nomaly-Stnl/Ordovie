@@ -232,9 +232,10 @@ function pageRevenus() {
 function pageFixes() {
   return `${typeof liensHtml === "function" ? liensHtml() : ""}<div class="card">${budgetLines("fixes")}
     <p class="muted small">Loyer, assurances, impôts… Inchangé ? « Suivant ». Total <strong id="lv-fix"></strong></p>
-    <button class="res-link" data-act="res-pick">${ic("calendar", 15)}<span>Mis de côté pour des factures${(wz.draft.budget.fixes || []).some((l) => l.reserve) ? ` <span class="r-sub">· ${(wz.draft.budget.fixes || []).filter((l) => l.reserve).length} ligne(s)${(wz.payments || []).length ? " · " + wz.payments.length + " facture(s) payée(s)" : " · facture payée ?"}</span>` : ""}</span><span class="chev">›</span></button></div>
+    <button class="res-link" data-act="res-pick">${ic("calendar", 15)}<span>Choisir les montants mis de côté${(wz.draft.budget.fixes || []).some((l) => l.reserve) ? ` <span class="r-sub">· ${(wz.draft.budget.fixes || []).filter((l) => l.reserve).length} ligne(s)</span>` : ""}</span><span class="chev">›</span></button></div>
     ${typeof reservePickHtml === "function" ? reservePickHtml() : ""}
-    ${budgetAdder("fixes", "Nouvelle charge fixe")}`;
+    ${budgetAdder("fixes", "Nouvelle charge fixe")}
+    ${typeof reservePayHtml === "function" ? reservePayHtml() : ""}`;
 }
 function pageVariables() {
   return `<div class="card">${budgetLines("variables")}
