@@ -42,7 +42,7 @@ function startCloture() {
   // Ordre : le quotidien d'abord (revenus, comptes, charges), l'investissement ensuite.
   const steps = ["month", "revenus", "comptes", "fixes", "variables", "objectifs", "dettes", "physique", "etf", "crypto", "projets", "recap"];
   if (typeof syncLiens === "function") syncLiens(draft.budget, draft.dettes); // primes des contrats et mensualités liées à jour
-  wz = { month: previousCalendarMonth(), draft, i: 0, steps, origLens, ui: {}, reserveBase: Math.max(0, Number(state.reserve) || 0), reserveEdited: false };
+  wz = { month: previousCalendarMonth(), draft, i: 0, steps, origLens, ui: {}, reserveBase: Math.max(0, Number(state.reserve) || 0), reserveManual: null, payments: [] };
   go("cloture");
 }
 
@@ -213,8 +213,8 @@ function pageDettes() {
   return `${cards || '<div class="card"><p class="muted">Aucune dette. Patrimoine net = actifs.</p></div>'}${adder}`;
 }
 function budgetLines(key) {
-  const resv = (r, i) => key === "fixes" ? ` <label class="res-chk"><input type="checkbox" data-resv="${i}" ${r.reserve ? "checked" : ""}>réservé</label>` : "";
-  return (wz.draft.budget[key] || []).map((r, i) => key === "fixes" && ((r.contrats && r.contrats.length) || r.dette) && typeof ligneLieeHtml === "function" ? ligneLieeHtml(r, i, resv(r, i)) : `<div class="line-item"><div class="li-head"><span>${esc(r.nom)}${resv(r, i)}</span>
+  const resv = (r) => key === "fixes" && r.reserve ? ' <span class="tag res">réservé</span>' : "";
+  return (wz.draft.budget[key] || []).map((r, i) => key === "fixes" && ((r.contrats && r.contrats.length) || r.dette) && typeof ligneLieeHtml === "function" ? ligneLieeHtml(r, i, resv(r)) : `<div class="line-item"><div class="li-head"><span>${esc(r.nom)}${resv(r)}</span>
       <button class="link-btn" data-rm="budget.${key}.${i}" data-rmname="${esc(r.nom)}">Retirer</button></div>
     <input type="text" inputmode="decimal" class="mid-input" data-wz="budget.${key}.${i}.montant" value="${esc(r.montant)}"></div>`).join("") || '<p class="muted small">Aucune ligne.</p>';
 }
@@ -232,7 +232,8 @@ function pageRevenus() {
 function pageFixes() {
   return `${typeof liensHtml === "function" ? liensHtml() : ""}<div class="card">${budgetLines("fixes")}
     <p class="muted small">Loyer, assurances, impôts… Inchangé ? « Suivant ». Total <strong id="lv-fix"></strong></p>
-    <p class="muted small">« Réservé » : montant que tu mets de côté pour une facture à venir (impôts, assurance annuelle…). Il reste une charge dans ton budget, mais il est exclu de ton patrimoine tant que la facture n'est pas payée.</p></div>
+    <button class="link-btn" data-act="res-pick">${ic("calendar", 14)} Montants mis de côté pour des factures…</button></div>
+    ${typeof reservePickHtml === "function" ? reservePickHtml() : ""}
     ${typeof reserveFieldHtml === "function" ? reserveFieldHtml("fixes") : ""}
     ${budgetAdder("fixes", "Nouvelle charge fixe")}`;
 }
@@ -343,6 +344,7 @@ function wzValidate() {
   state = wz.draft;
   closeMonth(wz.month);
   state.historique[wz.month].investi = inv;
+  if ((wz.payments || []).length) state.historique[wz.month].facturesPayees = wz.payments.slice(); // trace des factures réglées depuis la réserve
   saveData();
   const label = monthLabel(wz.month);
   wz = null;
@@ -355,7 +357,8 @@ function handleAct(t) {
   const r = objAction(a, t);
   if (r === false) return;
   if (r) { renderCloture(); return; }
-  if (a === "new-compte") { wz.ui = { newCompte: true }; }
+  if (a === "res-pick") { wz.ui = { resPick: !wz.ui.resPick }; }
+  else if (a === "new-compte") { wz.ui = { newCompte: true }; }
   else if (a === "cat-cash" || a === "cat-3a") { wz.ui.newCompteCat = a === "cat-3a" ? "3a" : "Cash";
     const keepNom = newVal("nom"), keepSolde = newVal("solde"); renderCloture();
     const n = document.querySelector('[data-wzt="__new.nom"]'), s = document.querySelector('[data-wz="__new.solde"]');

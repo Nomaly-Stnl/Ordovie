@@ -2,7 +2,7 @@
 // Le moteur de calcul vient de finance-core.js (copie conforme de Gestion Finances v20).
 "use strict";
 
-const APP_VERSION = "0.39.0"; // garder aligné avec VERSION dans sw.js
+const APP_VERSION = "0.39.1"; // garder aligné avec VERSION dans sw.js
 const SETTINGS_KEY = "ordovie_settings_v1";
 const DATA_KEY = "ordovie_finances_v1";
 
@@ -226,7 +226,8 @@ function renderFinances() {
     <div class="summary">${eyeBtn()}
       <div class="label">Patrimoine net</div>
       <div class="big">${money(patrimoineTotal())}</div>
-      <div class="delta muted">Actifs ${money(actifs)}${dettes ? " · dettes " + money(dettes) : ""}${totalReserve() ? " · réservé factures " + money(totalReserve()) : ""}</div>
+      <div class="delta muted">Actifs ${money(actifs)}${dettes ? " · dettes " + money(dettes) : ""}</div>
+      ${totalReserve() ? `<div class="delta muted">Réservé aux factures ${money(totalReserve())}</div>` : ""}
     </div>
 
     <div class="section-title">Répartition <span class="legend"><i class="target-dot"></i> cible</span></div>

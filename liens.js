@@ -110,21 +110,41 @@ function ligneLieeHtml(r, i, extra) {
     <div class="linked-val"><strong>${fmtCHF2(r.montant)}</strong><span class="r-sub">${ic("link", 13)} suit : ${esc(src)}</span></div>${fin}</div>`;
 }
 
-/* ---------- réserve pour factures : estimée par l'app, corrigée par toi le mois du paiement ---------- */
+/* ---------- réserve pour factures ----------
+   Réserve de fin de mois = (réserve du mois dernier + montants « réservés » de ce mois) − factures payées ce mois.
+   Tu peux aussi corriger le chiffre à la main (ex. première mise en place, écart constaté). */
 function reserveLignes(budget) { return (budget.fixes || []).filter((l) => l.reserve).reduce((s, l) => s + (Number(l.montant) || 0), 0); }
-function reserveEstimee() { return round2(wz.reserveBase + reserveLignes(wz.draft.budget)); }
-function reserveAuto() { if (wz && !wz.reserveEdited) wz.draft.reserve = reserveEstimee(); }
-function reserveFieldHtml(where) {
+const payes = () => (wz.payments || []).reduce((s, p) => s + (Number(p.montant) || 0), 0);
+function reserveBrute() { return wz.reserveManual != null ? wz.reserveManual : round2(wz.reserveBase + reserveLignes(wz.draft.budget)); }
+function reserveAuto() { if (!wz) return; wz.draft.reserve = round2(Math.max(0, reserveBrute() - payes())); }
+function reserveVisible(where) {
   const lines = reserveLignes(wz.draft.budget);
-  // Comptes : dès qu'une réserve existe. Charges fixes : seulement à la première mise en place (sinon doublon).
-  if (where === "comptes" ? !(wz.reserveBase > 0 || lines > 0) : !(lines > 0 && !(wz.reserveBase > 0))) return "";
-  const cash = onDraft(() => totalCash()), v = Number(wz.draft.reserve) || 0;
+  return where === "comptes" ? (wz.reserveBase > 0 || lines > 0) : (lines > 0 && !(wz.reserveBase > 0)); // charges fixes : 1re mise en place
+}
+// Choix des charges mises de côté : une liste à cocher, ouverte à la demande (pas de case sur chaque ligne).
+function reservePickHtml() {
+  if (!wz.ui.resPick) return "";
+  return `<div class="card res-pick"><div class="c-title">Mis de côté pour des factures</div>
+    <p class="muted small">Coche les montants que tu verses sur ton épargne en vue d'une facture (impôts, assurance annuelle…). Ils restent des charges dans ton budget, mais sont exclus de ton patrimoine jusqu'au paiement.</p>
+    ${(wz.draft.budget.fixes || []).map((l, i) => `<label class="tax-chk"><input type="checkbox" data-resv="${i}" ${l.reserve ? "checked" : ""}><span>${esc(l.nom)} <span class="r-sub">${fmtCHF(Number(l.montant) || 0)}</span></span></label>`).join("")}
+    <button class="btn full" data-act="res-pick">Terminé</button></div>`;
+}
+function reserveFieldHtml(where) {
+  if (!reserveVisible(where)) return "";
+  const cash = onDraft(() => totalCash()), v = Number(wz.draft.reserve) || 0, lines = reserveLignes(wz.draft.budget);
+  const over = round2(payes() - reserveBrute()); // facture plus chère que la réserve : l'écart vient de ton épargne
+  const noms = (wz.draft.budget.fixes || []).filter((l) => l.reserve).map((l) => l.nom);
   return `<div class="card reserve-card">
-    <div class="li-head"><span class="c-title">Dont réservé aux factures</span></div>
+    <div class="li-head"><span class="c-title">Réservé aux factures</span><span class="r-sub">disponible <strong id="lv-dispo">${fmtCHF(cash - v)}</strong></span></div>
     <input type="text" inputmode="decimal" class="mid-input" data-wz="reserve" value="${esc(v)}">
-    <p class="muted small">${wz.reserveBase > 0 ? `Estimé : ${fmtCHF(wz.reserveBase)} le mois dernier + ${fmtCHF(lines)} mis de côté ce mois.` : `Indique combien est <strong>déjà</strong> mis de côté aujourd'hui pour ces factures (les ${fmtCHF(lines)} de ce mois compris).`}
-      <strong>Tu as payé une facture ce mois ?</strong> Baisse ce montant d'autant (et ne la saisis pas en dépense : elle est déjà comptée chaque mois).
-      Disponible réellement : <strong id="lv-dispo">${fmtCHF(cash - v)}</strong></p>
+    <p class="r-sub">${wz.reserveBase > 0 ? `${fmtCHF(wz.reserveBase)} + ${fmtCHF(lines)} ce mois` : "Montant déjà mis de côté, ce mois compris"}${payes() ? ` − ${fmtCHF(payes())} payés` : ""}</p>
+    ${(wz.payments || []).map((p, k) => `<div class="pay-row"><span>${esc(p.nom)}</span><span><strong>−${fmtCHF(p.montant)}</strong> <button class="link-btn" data-payrm="${k}">×</button></span></div>`).join("")}
+    ${over > 0 ? `<p class="small gold">Facture plus élevée que la réserve : ${fmtCHF(over)} pris sur ton épargne.</p>` : ""}
+    ${wz.ui.payNew ? `<div class="pay-form">
+        <select class="sm-input" id="pay-nom">${noms.concat(["Autre facture"]).map((n) => `<option>${esc(n)}</option>`).join("")}</select>
+        <input type="text" inputmode="decimal" class="sm-input" id="pay-mt" placeholder="Montant payé (CHF)">
+        <div class="btn-row"><button class="btn primary sm" data-act="pay-add">Ajouter</button><button class="btn sm" data-act="cancel-new">Annuler</button></div></div>`
+      : `<button class="btn sm" data-act="pay-new">+ Facture payée ce mois</button>`}
   </div>`;
 }
 
@@ -149,7 +169,19 @@ $("#screen").addEventListener("change", (e) => {
 });
 $("#screen").addEventListener("input", (e) => {
   if (typeof wz === "undefined" || !wz || current !== "cloture" || e.target.dataset.wz !== "reserve") return;
-  wz.reserveEdited = true;
+  const v = parseNum(e.target.value) || 0;
+  wz.reserveManual = v + payes(); // le chiffre tapé est le résultat final : les paiements listés restent déduits
   const el = document.getElementById("lv-dispo");
-  if (el) el.textContent = fmtCHF(onDraft(() => totalCash()) - (parseNum(e.target.value) || 0));
+  if (el) el.textContent = fmtCHF(onDraft(() => totalCash()) - v);
 });
+$("#screen").addEventListener("click", (e) => {
+  if (typeof wz === "undefined" || !wz || current !== "cloture") return;
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.act === "pay-new") { e.stopImmediatePropagation(); wz.ui = { payNew: true }; renderCloture(); }
+  else if (t.dataset.act === "pay-add") {
+    e.stopImmediatePropagation();
+    const nom = document.getElementById("pay-nom").value, mt = parseNum(document.getElementById("pay-mt").value);
+    if (!(mt > 0)) { alert("Indique le montant payé."); return; }
+    (wz.payments = wz.payments || []).push({ nom, montant: round2(mt) }); wz.ui = {}; renderCloture();
+  } else if (t.dataset.payrm !== undefined) { wz.payments.splice(Number(t.dataset.payrm), 1); renderCloture(); }
+}, true);
